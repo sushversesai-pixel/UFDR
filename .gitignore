@@ -22,3 +22,13 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# personal/local
+email.txt
+name.txt
+*.db
+*.sqlite
+backend/data/
+backend/uploads/
+backend/vector_index/
+.env

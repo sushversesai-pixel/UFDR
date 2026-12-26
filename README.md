@@ -1,73 +1,91 @@
-# React + TypeScript + Vite
+# UFDR Sentinel
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**UFDR Sentinel — AI-Powered Digital Forensic Investigation & Evidence Intelligence Platform**
 
-Currently, two official plugins are available:
+Tagline: From raw digital evidence to traceable investigative intelligence.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Overview
 
-## React Compiler
+UFDR Sentinel is a full-stack digital forensic investigation platform. It ingests authorized forensic exports, normalizes evidence, verifies integrity, and provides hybrid search, entity extraction, anomaly detection, timeline and graph analysis, location intelligence, audit trails, and report generation. All analysis runs locally with zero mandatory cost.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Architecture
 
-## Expanding the ESLint configuration
+- Backend: FastAPI (Python 3.11), SQLAlchemy, SQLite (default), JWT auth.
+- Frontend: React + TypeScript + Vite.
+- AI/ML: sentence-transformers (optional), scikit-learn, NetworkX, FAISS CPU (optional).
+- Storage: local files + SQLite. No external services required.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Features
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- Case management with case-level isolation.
+- Secure evidence ingestion (ZIP, CSV, JSON, XML, SQLite) with ZIP bomb/path traversal protection.
+- SHA-256 hashing and integrity verification.
+- Unified evidence model with normalized records.
+- Hybrid keyword + semantic search with metadata filters.
+- Named entity extraction (regex + optional spaCy).
+- Anomaly detection (z-score, IQR, Isolation Forest, frequency).
+- Interactive timeline and relationship graph.
+- Location intelligence with impossible-travel flags.
+- Evidence vault and hash-linked audit trail.
+- Report generation (PDF, DOCX, JSON, CSV).
+- Authentication and RBAC (admin, investigator, analyst).
+- Synthetic dataset generator and guided demo.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Installation (Windows)
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+### Backend
+
+```bash
+cd backend
+python -m pip install -r requirements.txt
+copy .env.example .env
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Default admin: `admin@ufdr.local` / `ChangeMe!2026` (change via env vars).
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Frontend
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
+
+Open http://127.0.0.1:5173
+
+## Guided Demo
+
+1. Log in.
+2. Open "Guided Demo" and click "Start Guided Demo".
+3. The demo generates a synthetic case and runs the full workflow.
+
+## API
+
+OpenAPI docs: http://127.0.0.1:8000/docs
+
+## Testing
+
+```bash
+cd backend
+python -m pytest tests/ -q
+```
+
+Frontend build:
+
+```bash
+npm run build
+```
+
+## Security
+
+See SECURITY.md. Threat model and limitations documented.
+
+## Limitations
+
+- spaCy may be unavailable in some Windows environments due to DLL restrictions; regex-based extraction remains active.
+- Semantic search requires downloading the embedding model on first run (optional; lightweight mode disables it).
+- No paid services required.
+
+## License
+
+MIT
