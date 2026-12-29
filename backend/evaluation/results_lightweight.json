@@ -1,0 +1,175 @@
+{
+  "generated_at": "2026-12-29T05:53:50.764304+00:00",
+  "environment": {
+    "platform": "Windows-10-10.0.26300-SP0",
+    "python": "3.11.9",
+    "ai_mode": "keyword-only",
+    "lightweight_mode": "true",
+    "ollama": "disabled",
+    "data": "synthetic"
+  },
+  "notes": [
+    "All data is synthetic and fictional.",
+    "Latency is measured on this machine only and is not a general performance guarantee.",
+    "Peak Python memory is measured with tracemalloc; it excludes native library allocations."
+  ],
+  "ingestion_controlled": {
+    "records": 8,
+    "elapsed_seconds": 2.0558,
+    "records_per_second": 3.9
+  },
+  "search": {
+    "per_query": {
+      "wire transfer": {
+        "relevant_ids": [
+          1,
+          3
+        ],
+        "returned_top5": [
+          3,
+          1
+        ],
+        "precision_at_5": 0.4,
+        "recall_at_5": 1.0,
+        "reciprocal_rank": 1.0
+      },
+      "delivery call": {
+        "relevant_ids": [
+          4
+        ],
+        "returned_top5": [
+          4,
+          2
+        ],
+        "precision_at_5": 0.2,
+        "recall_at_5": 1.0,
+        "reciprocal_rank": 1.0
+      },
+      "invoice attached": {
+        "relevant_ids": [
+          8
+        ],
+        "returned_top5": [
+          8
+        ],
+        "precision_at_5": 0.2,
+        "recall_at_5": 1.0,
+        "reciprocal_rank": 1.0
+      }
+    },
+    "precision_at_5_mean": 0.267,
+    "recall_at_5_mean": 1.0,
+    "mrr": 1.0,
+    "definition": "Top-5 results from GET /api/cases/{case_id}/search compared with hand-labelled synthetic records."
+  },
+  "entities": {
+    "entity_types_found": [
+      "email",
+      "financial",
+      "person",
+      "phone"
+    ],
+    "email_precision": 1.0,
+    "email_recall": 1.0,
+    "email_f1": 1.0,
+    "expected_emails": [
+      "alice@example.com",
+      "bob@example.com",
+      "carol@example.com",
+      "unknown@newcontact.example"
+    ],
+    "extracted_emails": [
+      "alice@example.com",
+      "bob@example.com",
+      "carol@example.com",
+      "unknown@newcontact.example"
+    ],
+    "expected_phone_found": true,
+    "definition": "Email precision/recall against the 4 email addresses placed in the controlled dataset. Phone check is exact-match on one known number."
+  },
+  "locations": {
+    "mapped_events": 2,
+    "transitions": 1,
+    "impossible_travel_flags": 1,
+    "expected_pair_flagged": true,
+    "definition": "One known impossible-travel pair (New York to Los Angeles in 30 minutes) was inserted in the controlled dataset."
+  },
+  "anomalies": {
+    "created": 1,
+    "types": {
+      "newly_observed_contact": 1
+    },
+    "contains_new_contact_or_frequency_signal": true,
+    "definition": "Counts of anomalies produced on the controlled dataset. No precision/recall claim is made because the dataset is very small."
+  },
+  "assistant": {
+    "question": "wire transfer urgent",
+    "mode": "deterministic",
+    "citations": 2,
+    "citation_validity": 1.0,
+    "citation_term_grounding": 1.0,
+    "insufficient_evidence": false,
+    "definition": "Citation validity: cited record exists in the case and has a source locator. Grounding: snippet contains a query term. This is not a factuality score."
+  },
+  "latency_controlled_case": {
+    "search": {
+      "runs": 10,
+      "p50_ms": 72.728,
+      "p95_ms": 90.873
+    },
+    "timeline": {
+      "runs": 10,
+      "p50_ms": 77.327,
+      "p95_ms": 82.199
+    },
+    "locations": {
+      "runs": 10,
+      "p50_ms": 74.7,
+      "p95_ms": 85.242
+    },
+    "graph": {
+      "runs": 10,
+      "p50_ms": 150.443,
+      "p95_ms": 187.25
+    }
+  },
+  "synthetic_demo_case": {
+    "size": "small",
+    "seed": 42,
+    "records": 76,
+    "generate_and_ingest_seconds": 13.5675,
+    "records_per_second": 5.6,
+    "note": "Time includes deterministic data generation, JSON serialisation, ingestion, entity extraction and indexing."
+  },
+  "latency_demo_case": {
+    "search_runs": 10,
+    "search_p50_ms": 88.266,
+    "search_p95_ms": 98.286
+  },
+  "report_generation_demo_case": {
+    "pdf": {
+      "ms": 2173.31,
+      "bytes": 14292
+    },
+    "docx": {
+      "ms": 1519.83,
+      "bytes": 39274
+    },
+    "json": {
+      "ms": 392.03,
+      "bytes": 51111
+    },
+    "csv": {
+      "ms": 355.78,
+      "bytes": 21386
+    }
+  },
+  "audit_chain": {
+    "valid": true,
+    "event_count": 11
+  },
+  "memory": {
+    "python_peak_mb": 11.14,
+    "python_current_mb": 8.81
+  }
+}

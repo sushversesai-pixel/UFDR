@@ -21,6 +21,7 @@ const CaseDetail = () => {
       setDevices(await api.cases.devices(caseId));
     } catch (e: any) { setError(e.message); }
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { load(); }, [caseId]);
 
   const addNote = async () => {

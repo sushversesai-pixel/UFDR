@@ -1,58 +1,78 @@
-"""Forensic format parsers with safety controls."""
+"""Forensic format parsers with safety controls.
+
+Supported: CSV, JSON, XML (defusedxml), SQLite (read-only immutable open), ZIP
+(recursive with depth/size/entry/ratio limits and traversal protection).
+"""
 from __future__ import annotations
 
 import csv
-import hashlib
-import io
 import json
 import os
 import sqlite3
 import zipfile
 from pathlib import Path
 from typing import Any
-from xml.etree import ElementTree
 
 import defusedxml.ElementTree as DET
 
 from ..config import get_settings
 
 settings = get_settings()
+csv.field_size_limit(min(10 * 1024 * 1024, 2**31 - 1))
+
+SUPPORTED_EXTENSIONS = {".zip", ".csv", ".json", ".xml", ".db", ".sqlite", ".sqlite3"}
 
 
 class ParserError(Exception):
     pass
 
 
-def _safe_extract_zip(zip_path: Path, dest: Path) -> list[Path]:
+def _safe_zip_name(name: str) -> None:
+    if "\x00" in name:
+        raise ParserError("Unsafe archive entry name")
+    if name.startswith(("/", "\\")) or (len(name) > 1 and name[1] == ":"):
+        raise ParserError(f"Unsafe archive path: {name}")
+    # Reject Windows drive-letter or absolute paths embedded anywhere.
+    parts = name.replace("\\", "/").split("/")
+    if any(p == ".." for p in parts):
+        raise ParserError(f"Unsafe archive path: {name}")
+
+
+def _safe_extract_zip(zip_path: Path, dest: Path, depth: int = 0) -> list[Path]:
+    if depth >= settings.max_zip_depth:
+        raise ParserError("Nested archive depth exceeds limit")
     extracted: list[Path] = []
     total_size = 0
+    dest_root = dest.resolve()
     with zipfile.ZipFile(zip_path, "r") as zf:
         infos = zf.infolist()
         if len(infos) > settings.max_archive_entries:
             raise ParserError(f"Archive contains too many entries ({len(infos)})")
-        # Check compression ratio
         total_uncompressed = sum(i.file_size for i in infos)
         total_compressed = sum(i.compress_size for i in infos) or 1
-        if total_uncompressed / total_compressed > settings.max_compression_ratio:
-            raise ParserError("Archive compression ratio exceeds safety limit (possible ZIP bomb)")
         if total_uncompressed > settings.max_extracted_bytes:
             raise ParserError("Extracted size exceeds limit")
+        if total_uncompressed / total_compressed > settings.max_compression_ratio:
+            raise ParserError("Archive compression ratio exceeds safety limit (possible ZIP bomb)")
         for info in infos:
-            # Path traversal protection
+            _safe_zip_name(info.filename)
             target = (dest / info.filename).resolve()
-            if not str(target).startswith(str(dest.resolve())):
+            try:
+                target.relative_to(dest_root)
+            except ValueError:
                 raise ParserError(f"Unsafe archive path: {info.filename}")
             if info.is_dir():
                 target.mkdir(parents=True, exist_ok=True)
                 continue
+            # Reject symlink entries explicitly.
+            if (info.external_attr >> 16) & 0o170000 == 0o120000:
+                raise ParserError(f"Symlink entry not allowed: {info.filename}")
             target.parent.mkdir(parents=True, exist_ok=True)
             with zf.open(info) as src, open(target, "wb") as out:
-                written = 0
                 while True:
                     chunk = src.read(1024 * 1024)
                     if not chunk:
                         break
-                    written += len(chunk)
                     total_size += len(chunk)
                     if total_size > settings.max_extracted_bytes:
                         raise ParserError("Extracted size exceeds limit")
@@ -73,13 +93,13 @@ def detect_format(path: Path) -> str:
         return "xml"
     if name.endswith((".db", ".sqlite", ".sqlite3")):
         return "sqlite"
-    # sniff
     try:
         with open(path, "rb") as f:
             head = f.read(512)
         if head.startswith(b"SQLite format 3"):
             return "sqlite"
-        if head.lstrip().startswith(b"<"):
+        stripped = head.lstrip()
+        if stripped.startswith(b"<?xml") or stripped.startswith(b"<"):
             return "xml"
         try:
             json.loads(head.decode("utf-8", errors="ignore") + "}")
@@ -95,20 +115,24 @@ def parse_csv(path: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     with open(path, "r", encoding="utf-8-sig", errors="replace", newline="") as f:
         reader = csv.DictReader(f)
+        if reader.fieldnames is None:
+            raise ParserError("CSV has no header row")
         for row in reader:
-            records.append({k: (v if v is not None else "") for k, v in row.items()})
+            records.append({k: (v if v is not None else "") for k, v in row.items() if k is not None})
             if len(records) >= settings.max_records_per_file:
                 break
     return records
 
 
 def parse_json(path: Path) -> list[dict[str, Any]]:
-    with open(path, "r", encoding="utf-8", errors="replace") as f:
-        data = json.load(f)
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            data = json.load(f)
+    except json.JSONDecodeError as exc:
+        raise ParserError(f"Invalid JSON: {exc}") from exc
     if isinstance(data, list):
         items = data
     elif isinstance(data, dict):
-        # find a list field
         items = None
         for v in data.values():
             if isinstance(v, list):
@@ -120,10 +144,7 @@ def parse_json(path: Path) -> list[dict[str, Any]]:
         items = [data]
     out = []
     for it in items:
-        if isinstance(it, dict):
-            out.append(it)
-        else:
-            out.append({"value": it})
+        out.append(it if isinstance(it, dict) else {"value": it})
         if len(out) >= settings.max_records_per_file:
             break
     return out
@@ -134,15 +155,12 @@ def parse_xml(path: Path) -> list[dict[str, Any]]:
     try:
         tree = DET.parse(str(path))
     except Exception as e:
-        raise ParserError(f"XML parse error: {e}")
+        raise ParserError(f"XML parse error (unsafe or malformed XML is rejected): {e}")
     root = tree.getroot()
-    # Each direct child element with fields becomes a record; fallback flatten
     for child in root:
         rec = {"tag": child.tag}
-        # attributes
         for k, v in child.attrib.items():
             rec[k] = v
-        # text
         text = (child.text or "").strip()
         if text:
             rec["text"] = text
@@ -156,7 +174,6 @@ def parse_xml(path: Path) -> list[dict[str, Any]]:
         if len(records) >= settings.max_records_per_file:
             break
     if not records:
-        # fallback: single record from root
         rec = {"tag": root.tag}
         for k, v in root.attrib.items():
             rec[k] = v
@@ -164,52 +181,76 @@ def parse_xml(path: Path) -> list[dict[str, Any]]:
     return records
 
 
+def _quote_ident(name: str) -> str:
+    if "\x00" in name:
+        raise ParserError("Unsafe SQLite identifier")
+    return '"' + name.replace('"', '""') + '"'
+
+
 def parse_sqlite(path: Path) -> list[dict[str, Any]]:
     records: list[dict[str, Any]] = []
     try:
-        conn = sqlite3.connect(str(path))
+        # Open read-only and immutable so crafted databases cannot write files or
+        # load extensions/triggers with side effects.
+        conn = sqlite3.connect(f"file:{path.as_posix()}?mode=ro&immutable=1", uri=True)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA trusted_schema=OFF")
+        conn.execute("PRAGMA query_only=ON")
         cur = conn.cursor()
-        tables = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+        tables = [r[0] for r in cur.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").fetchall()]
         for table in tables:
-            if table.startswith("sqlite_"):
-                continue
             try:
-                cols = [c[1] for c in cur.execute(f'PRAGMA table_info("{table}")').fetchall()]
-                rows = cur.execute(f'SELECT * FROM "{table}"').fetchall()
+                quoted = _quote_ident(str(table))
+                cols = [c[1] for c in cur.execute(f"PRAGMA table_info({quoted})").fetchall()]
+                if not cols:
+                    continue
+                rows = cur.execute(f"SELECT * FROM {quoted} LIMIT ?", (settings.max_records_per_file,)).fetchall()
                 for row in rows:
-                    rec = {"_table": table}
+                    rec = {"_table": str(table)}
                     for c in cols:
-                        rec[c] = row[c]
+                        val = row[c]
+                        if isinstance(val, (bytes, bytearray)):
+                            val = val[:256].hex()
+                        rec[str(c)] = val
                     records.append(rec)
                     if len(records) >= settings.max_records_per_file:
                         break
+            except ParserError:
+                raise
             except Exception:
                 continue
             if len(records) >= settings.max_records_per_file:
                 break
         conn.close()
+    except ParserError:
+        raise
     except Exception as e:
         raise ParserError(f"SQLite parse error: {e}")
     return records
 
 
-def parse_file(path: Path) -> tuple[str, list[dict[str, Any]], list[Path]]:
+def parse_file(path: Path, depth: int = 0) -> tuple[str, list[dict[str, Any]], list[Path]]:
     """Returns (format, records, extracted_files)."""
     fmt = detect_format(path)
     if fmt == "zip":
         extract_dir = path.parent / (path.stem + "_extracted")
         extract_dir.mkdir(parents=True, exist_ok=True)
-        extracted = _safe_extract_zip(path, extract_dir)
+        extracted = _safe_extract_zip(path, extract_dir, depth=depth)
         all_records: list[dict[str, Any]] = []
         for f in extracted:
             try:
-                ffmt, recs, _ = parse_file(f)
+                ffmt, recs, _ = parse_file(f, depth=depth + 1)
                 for r in recs:
                     r["_source_file"] = f.name
                 all_records.extend(recs)
+            except ParserError:
+                continue
             except Exception:
                 continue
+            if len(all_records) >= settings.max_records_per_file:
+                all_records = all_records[:settings.max_records_per_file]
+                break
         return "zip", all_records, extracted
     if fmt == "csv":
         return fmt, parse_csv(path), []

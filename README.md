@@ -1,91 +1,167 @@
 # UFDR Sentinel
 
-**UFDR Sentinel — AI-Powered Digital Forensic Investigation & Evidence Intelligence Platform**
+Local-first forensic analysis workspace for authorized UFDR exports and other digital evidence.
 
-Tagline: From raw digital evidence to traceable investigative intelligence.
+UFDR Sentinel ingests evidence files (ZIP, CSV, JSON, XML, SQLite), stores them with SHA-256 hashes, builds a searchable record index, and gives investigators traceable search, entity, timeline, graph, anomaly, location, audit, and report tools. It runs on a Windows laptop with no paid APIs and no GPU.
 
-## Overview
+> All analysis output is investigative lead material. It is not proof of guilt and not a legal conclusion.
 
-UFDR Sentinel is a full-stack digital forensic investigation platform. It ingests authorized forensic exports, normalizes evidence, verifies integrity, and provides hybrid search, entity extraction, anomaly detection, timeline and graph analysis, location intelligence, audit trails, and report generation. All analysis runs locally with zero mandatory cost.
+## What works (verified)
 
-## Architecture
+These items were run and observed in this repository (see `docs/EVALUATION.md` for the benchmark record):
 
-- Backend: FastAPI (Python 3.11), SQLAlchemy, SQLite (default), JWT auth.
-- Frontend: React + TypeScript + Vite.
-- AI/ML: sentence-transformers (optional), scikit-learn, NetworkX, FAISS CPU (optional).
-- Storage: local files + SQLite. No external services required.
+- **Auth and roles**: JWT login, bcrypt hashing, roles `admin`, `investigator`, `analyst`, `visitor`. Visitor accounts are read-only. No default password is shipped.
+- **Case isolation**: every case endpoint checks ownership. A user cannot read another user's case. The legacy `/query` endpoint also requires an owned case.
+- **Ingestion**: upload ZIP, CSV, JSON, XML, SQLite. Streamed upload size cap, ZIP traversal and symlink rejection, extraction size/entry/ratio limits, nested archive depth limit, defusedxml XML parsing, read-only immutable SQLite open.
+- **Integrity**: SHA-256 on the plaintext file. `Verify` recomputes the hash and reports intact or mismatch. Optional Fernet encryption at rest (`UFDR_ENCRYPT_EVIDENCE_AT_REST=true`).
+- **Search**: keyword coverage and phrase scoring with metadata filters. Optional hybrid semantic search (0.55 semantic + 0.45 keyword) when lightweight mode is off and the embedding model loads. Results include scores and an explanation.
+- **Entities**: regex extraction (email, phone, URL, IP, financial, date) plus optional spaCy or a lightweight capitalization heuristic, with normalization and de-duplication.
+- **Anomalies**: statistical and frequency checks with score components, evidence links, and stated limits. sklearn Isolation Forest is optional; numpy fallback is used when sklearn is unavailable.
+- **Timeline**: UTC ordering with `verified_timezone` / `assumed_utc` labels and count of unparsed timestamps.
+- **Locations**: offline SVG map workspace (no external map requests), device/source/date filters, haversine transitions, impossible-travel flags with evidence references and methodology.
+- **Graph**: contacts, entities, co-occurrence edges, degree centrality, communities.
+- **Assistant**: deterministic evidence-grounded retrieval with citations (record ID, evidence ID, source locator), insufficient-evidence response, and prompt-injection pattern removal and flagging. Optional Ollama integration is code-complete but was not tested with a live model.
+- **Audit**: hash-linked event chain, case-scoped events, chain verification (`/api/audit/verify`).
+- **Reports**: PDF, DOCX, JSON, CSV with evidence inventory, hashes, record references, confirmed anomalies separated from analyst annotations, and audit chain summary.
+- **Demo**: synthetic dataset generator (`DEMO-<seed>-<size>`), read-only `visitor` role in demo mode with a `PUBLIC-DEMO` synthetic case.
+- **Tests**: `cd backend && python -m pytest tests/ -q` → 81 passed, 1 skipped (the semantic test is skipped unless `UFDR_TEST_SEMANTIC=1`).
+- **Frontend**: `npm run build` passes. `npm run lint` passes with 0 errors and warnings for existing `any` types and data-loading effects.
 
-## Features
+## What is not implemented or not verified
 
-- Case management with case-level isolation.
-- Secure evidence ingestion (ZIP, CSV, JSON, XML, SQLite) with ZIP bomb/path traversal protection.
-- SHA-256 hashing and integrity verification.
-- Unified evidence model with normalized records.
-- Hybrid keyword + semantic search with metadata filters.
-- Named entity extraction (regex + optional spaCy).
-- Anomaly detection (z-score, IQR, Isolation Forest, frequency).
-- Interactive timeline and relationship graph.
-- Location intelligence with impossible-travel flags.
-- Evidence vault and hash-linked audit trail.
-- Report generation (PDF, DOCX, JSON, CSV).
-- Authentication and RBAC (admin, investigator, analyst).
-- Synthetic dataset generator and guided demo.
+- No public deployment is included. See `docs/DEPLOYMENT.md` for options and limits.
+- Two-factor authentication, API keys, session management, user deletion, and notification preferences are not implemented. The Settings page labels them as unavailable.
+- Semantic search depends on a model download and local libraries. It was not verified on the current machine because scikit-learn fails to load under Windows Application Control; lightweight mode is the default for demo and tests.
+- CI runs on GitHub Actions are configured but not yet observed on GitHub.
+- The audit chain is a local tamper-evident mechanism. A privileged actor with database access can rebuild it, and it is not a legal chain-of-custody system.
+- The assistant is not a general LLM and does not make conclusions. It retrieves and cites records.
 
-## Installation (Windows)
+## Stack
 
-### Backend
+- Backend: FastAPI 0.111, SQLAlchemy 2, SQLite, python-jose, passlib/bcrypt, NetworkX, ReportLab, python-docx, defusedxml.
+- Frontend: React 19, TypeScript, Vite, React Router, lucide-react, react-force-graph-2d.
+- Optional: sentence-transformers + FAISS (semantic search), scikit-learn (Isolation Forest), spaCy (NER), Ollama (local summary).
+- Storage: local files and SQLite. No cloud service is required.
 
-```bash
+## Quick start (Windows, zero cost)
+
+### 1. Backend
+
+```bat
 cd backend
-python -m pip install -r requirements.txt
-copy .env.example .env
+python -m pip install -r requirements-core.txt
+```
+
+For the full optional AI stack use `requirements.txt` instead.
+
+Start with lightweight mode (keyword-only retrieval, no model download):
+
+```bat
+set UFDR_LIGHTWEIGHT_MODE=true
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
-Default admin: `admin@ufdr.local` / `ChangeMe!2026` (change via env vars).
+On first start, no password is preset. Either set `UFDR_ADMIN_PASSWORD` (10+ characters, upper case, lower case, digit) before start, or read the generated one-time password from `backend/data/initial_admin_credentials.txt`. Delete that file after the first login and change the password in Settings.
 
-### Frontend
+Or run `start-backend.bat` from the repo root.
 
-```bash
+### 2. Frontend
+
+Development (two servers):
+
+```bat
 npm install
 npm run dev
 ```
 
-Open http://127.0.0.1:5173
+Open http://127.0.0.1:5173.
 
-## Guided Demo
+Single service (FastAPI serves the built app at http://127.0.0.1:8000):
 
-1. Log in.
-2. Open "Guided Demo" and click "Start Guided Demo".
-3. The demo generates a synthetic case and runs the full workflow.
+```bat
+npm run build
+cd backend
+set UFDR_LIGHTWEIGHT_MODE=true
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+`UFDR_FRONTEND_DIR` defaults to `../dist` from `backend/`.
+
+### 3. Guided Demo
+
+Log in, open **Guided Demo**, and click **Start Guided Demo**. It calls the real backend on a synthetic case and shows each step. The default admin can also open `/demo` after creating or generating a case.
+
+## Configuration
+
+All settings are environment variables. See `backend/.env.example`. Key values:
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `UFDR_ENV` | `local` | `production`/`public`/`demo` enforce JWT secret, no localhost CORS in production, and required admin/visitor passwords |
+| `UFDR_JWT_SECRET` | empty | Required (32+ chars) in non-local modes |
+| `UFDR_ADMIN_PASSWORD` | empty | Required in non-local modes; locally a random one is written to `initial_admin_credentials.txt` |
+| `UFDR_ALLOW_SELF_REGISTRATION` | `false` | Off by default |
+| `UFDR_LIGHTWEIGHT_MODE` | `false` | `true` disables embedding model and uses keyword-only retrieval |
+| `UFDR_DEMO_MODE` | `false` | Creates the read-only `visitor` account and demo case; restricts demo generation to admins |
+| `UFDR_ENCRYPT_EVIDENCE_AT_REST` | `false` | Optional Fernet encryption of stored evidence files |
+| `UFDR_OLLAMA_URL` | empty | Optional local Ollama endpoint; empty uses deterministic summaries |
+| `UFDR_MAX_UPLOAD_BYTES` | 104857600 | Upload cap |
+| `UFDR_RATE_LIMIT_PER_MINUTE` | 240 | Per process, per client |
 
 ## API
 
-OpenAPI docs: http://127.0.0.1:8000/docs
+- OpenAPI: http://127.0.0.1:8000/api/docs
+- Health: `GET /health`
+- Main API is under `/api`.
+- Legacy endpoints (`/upload`, `/query`, `/query/history/{case_id}`, `/analyze/entities/{case_id}`, `/relationships/{case_id}`, `/generate-report`) require authentication and case ownership. `/query` now requires `case_id`.
 
-## Testing
+## Tests and evaluation
 
 ```bash
 cd backend
 python -m pytest tests/ -q
 ```
 
-Frontend build:
+Optional semantic test (requires the model and working FAISS):
 
 ```bash
+set UFDR_TEST_SEMANTIC=1
+python -m pytest tests/test_analysis.py -q
+```
+
+Benchmark (synthetic data, isolated temporary database):
+
+```bash
+cd backend
+python evaluation/run_benchmark.py --out evaluation/results_lightweight.json
+```
+
+Actual results and method: `docs/EVALUATION.md`.
+
+Frontend checks:
+
+```bash
+npm run lint
 npm run build
 ```
 
-## Security
+## Documentation
 
-See SECURITY.md. Threat model and limitations documented.
+- `docs/ARCHITECTURE.md` — components, data flow, storage
+- `docs/THREAT_MODEL.md` — assets, threats, mitigations, limits
+- `docs/FORENSIC_INTEGRITY.md` — hashing, encryption, audit chain, report traceability
+- `docs/EVALUATION.md` — benchmark method and measured results
+- `docs/PARSER_COMPATIBILITY.md` — accepted formats and field mapping
+- `docs/DEMO_GUIDE.md` — five-minute demo script
+- `docs/DEPLOYMENT.md` — local, container, and public demo options
+- `docs/TROUBLESHOOTING.md` — common Windows issues
+- `docs/PORTFOLIO_INTERVIEW.md` — portfolio summary, resume bullets, interview talking points
+- `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`
 
-## Limitations
+## Security summary
 
-- spaCy may be unavailable in some Windows environments due to DLL restrictions; regex-based extraction remains active.
-- Semantic search requires downloading the embedding model on first run (optional; lightweight mode disables it).
-- No paid services required.
+See `SECURITY.md`. Treat evidence content as untrusted. Never upload data you are not authorized to process. Report vulnerabilities privately to the repository owner.
 
 ## License
 
-MIT
+MIT. Original repository ownership and history are preserved.

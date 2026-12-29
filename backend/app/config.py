@@ -1,8 +1,8 @@
 """Application configuration loaded from environment variables.
 
-All values have safe local defaults so the app runs on a fresh Windows
-machine with zero configuration. Secrets must be provided via environment
-variables in any non-local deployment.
+Local defaults let the app run on a fresh Windows machine. Non-local
+environments must provide secrets explicitly; the app refuses to start
+with generated/development secrets when UFDR_ENV is production or public.
 """
 from __future__ import annotations
 
@@ -35,19 +35,27 @@ def _env_int(name: str, default: int) -> int:
 class Settings(BaseModel):
     app_name: str = "UFDR Sentinel"
     app_version: str = "2.0.0"
-    environment: str = os.getenv("UFDR_ENV", "local")
+    environment: str = os.getenv("UFDR_ENV", "local").strip().lower()
 
     # Storage
     data_dir: Path = Path(os.getenv("UFDR_DATA_DIR", str(BASE_DIR / "data")))
     upload_dir: Path = Path(os.getenv("UFDR_UPLOAD_DIR", str(BASE_DIR / "uploads")))
     vector_dir: Path = Path(os.getenv("UFDR_VECTOR_DIR", str(BASE_DIR / "vector_index")))
     database_url: str = os.getenv("UFDR_DATABASE_URL", "")
+    frontend_dir: str = os.getenv("UFDR_FRONTEND_DIR", str(BASE_DIR.parent / "dist"))
 
     # Security
     jwt_secret: str = os.getenv("UFDR_JWT_SECRET", "")
     jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "ufdr-sentinel"
+    jwt_audience: str = "ufdr-sentinel-api"
     access_token_minutes: int = _env_int("UFDR_ACCESS_TOKEN_MINUTES", 60)
     allow_self_registration: bool = _env_bool("UFDR_ALLOW_SELF_REGISTRATION", False)
+    encrypt_evidence_at_rest: bool = _env_bool("UFDR_ENCRYPT_EVIDENCE_AT_REST", False)
+    encryption_key: str = os.getenv("UFDR_ENCRYPTION_KEY", "")
+    admin_email: str = os.getenv("UFDR_ADMIN_EMAIL", "").strip()
+    admin_password: str = os.getenv("UFDR_ADMIN_PASSWORD", "")
+    admin_name: str = os.getenv("UFDR_ADMIN_NAME", "Administrator").strip() or "Administrator"
 
     # Ingestion limits
     max_upload_bytes: int = _env_int("UFDR_MAX_UPLOAD_BYTES", 100 * 1024 * 1024)
@@ -56,6 +64,7 @@ class Settings(BaseModel):
     max_compression_ratio: int = _env_int("UFDR_MAX_COMPRESSION_RATIO", 100)
     parser_timeout_seconds: int = _env_int("UFDR_PARSER_TIMEOUT_SECONDS", 120)
     max_records_per_file: int = _env_int("UFDR_MAX_RECORDS_PER_FILE", 200000)
+    max_zip_depth: int = _env_int("UFDR_MAX_ZIP_DEPTH", 2)
 
     # AI / retrieval
     lightweight_mode: bool = _env_bool("UFDR_LIGHTWEIGHT_MODE", False)
@@ -65,8 +74,10 @@ class Settings(BaseModel):
     ollama_url: str = os.getenv("UFDR_OLLAMA_URL", "")
     ollama_model: str = os.getenv("UFDR_OLLAMA_MODEL", "")
 
-    # Demo mode
+    # Demo / public mode
     demo_mode: bool = _env_bool("UFDR_DEMO_MODE", False)
+    visitor_email: str = os.getenv("UFDR_VISITOR_EMAIL", "visitor@demo.local")
+    visitor_password: str = os.getenv("UFDR_VISITOR_PASSWORD", "")
 
     # CORS
     cors_origins: str = os.getenv("UFDR_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
@@ -74,6 +85,10 @@ class Settings(BaseModel):
     # Rate limiting
     rate_limit_per_minute: int = _env_int("UFDR_RATE_LIMIT_PER_MINUTE", 240)
     login_rate_limit_per_minute: int = _env_int("UFDR_LOGIN_RATE_LIMIT_PER_MINUTE", 20)
+
+    @property
+    def is_public(self) -> bool:
+        return self.environment in {"production", "public", "demo"}
 
     @property
     def resolved_database_url(self) -> str:
@@ -89,6 +104,20 @@ class Settings(BaseModel):
     def ensure_dirs(self) -> None:
         for d in (self.data_dir, self.upload_dir, self.vector_dir):
             d.mkdir(parents=True, exist_ok=True)
+
+    def validate_runtime(self) -> None:
+        """Fail closed on unsafe configuration in non-local environments."""
+        if self.is_public:
+            if not self.jwt_secret or len(self.jwt_secret) < 32:
+                raise RuntimeError(
+                    "UFDR_JWT_SECRET must be set to a random value of at least 32 characters "
+                    "when UFDR_ENV is production/public/demo."
+                )
+            if any("localhost" in o or "127.0.0.1" in o for o in self.cors_origin_list) and self.environment == "production":
+                raise RuntimeError("UFDR_CORS_ORIGINS must not contain localhost in production.")
+        if self.encrypt_evidence_at_rest and not (self.encryption_key or (self.data_dir / ".evidence_key").exists()):
+            # A key will be generated on first use; this is only informational.
+            pass
 
 
 @lru_cache(maxsize=1)

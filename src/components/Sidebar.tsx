@@ -1,13 +1,24 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, UploadCloud, Database, Search, BarChart3, FileText, Settings, Shield, Folder, Vault, Network, MapPin, AlertTriangle, Clock, Users, PlayCircle, List } from 'lucide-react';
+import { LayoutDashboard, UploadCloud, Search, BarChart3, FileText, Settings, Shield, Folder, Vault, Network, MapPin, AlertTriangle, Clock, Users, PlayCircle, List } from 'lucide-react';
+import { api } from '../api';
+import type { Me } from '../types';
 import './Sidebar.css';
 
 const Sidebar = () => {
+  const [me, setMe] = useState<Me | null>(null);
+
+  useEffect(() => {
+    api.me().then(setMe).catch(() => setMe(null));
+  }, []);
+
+  const isAdmin = me?.role === 'admin';
+  const isVisitor = me?.role === 'visitor';
+
   const navItems = [
     { name: 'Dashboard', icon: LayoutDashboard, path: '/dashboard' },
     { name: 'Cases', icon: Folder, path: '/cases' },
-    { name: 'Upload Evidence', icon: UploadCloud, path: '/upload' },
+    ...(isVisitor ? [] : [{ name: 'Upload Evidence', icon: UploadCloud, path: '/upload' }]),
     { name: 'Evidence Vault', icon: Vault, path: '/vault' },
     { name: 'Evidence Explorer', icon: List, path: '/explorer' },
     { name: 'Query Analyzer', icon: Search, path: '/query' },
@@ -19,7 +30,7 @@ const Sidebar = () => {
     { name: 'Location Intel', icon: MapPin, path: '/locations' },
     { name: 'Reports', icon: FileText, path: '/reports' },
     { name: 'Audit Trail', icon: Shield, path: '/audit' },
-    { name: 'User Management', icon: Users, path: '/users' },
+    ...(isAdmin ? [{ name: 'User Management', icon: Users, path: '/users' }] : []),
     { name: 'Settings', icon: Settings, path: '/settings' },
     { name: 'Guided Demo', icon: PlayCircle, path: '/demo' },
   ];
@@ -35,7 +46,7 @@ const Sidebar = () => {
           <span>Forensic Intelligence</span>
         </div>
       </div>
-      <nav className="sidebar-nav">
+      <nav className="sidebar-nav" aria-label="Main navigation">
         {navItems.map((item) => (
           <NavLink key={item.path} to={item.path} className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
             <item.icon size={20} className="nav-icon" />
@@ -44,7 +55,7 @@ const Sidebar = () => {
         ))}
       </nav>
       <div className="sidebar-footer">
-        <span>Version 2.0.0</span>
+        <span>v2.0.0{me ? ` • ${me.role}` : ''}</span>
       </div>
     </div>
   );

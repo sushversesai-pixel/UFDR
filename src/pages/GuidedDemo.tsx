@@ -21,15 +21,19 @@ const GuidedDemo = () => {
 
       step('2. Verifying evidence integrity...');
       const evs = await api.evidence.list(g.case_id);
-      const v = await api.evidence.verify(g.case_id, evs[0].id);
-      step(`   Integrity ${v.intact ? 'INTACT' : 'BROKEN'} (SHA-256 ${v.stored_hash.slice(0,12)}...)`);
+      if (evs.length === 0) {
+        step('   No evidence files found.');
+      } else {
+        const v = await api.evidence.verify(g.case_id, evs[0].id);
+        step(`   Integrity ${v.intact ? 'INTACT' : 'BROKEN'} (SHA-256 ${v.stored_hash.slice(0,12)}...)`);
+      }
 
       step('3. Performing natural language search...');
       const s = await api.search(g.case_id, { q: 'financial transfer', limit: '5' });
       step(`   Found ${s.total} matching records (mode: ${s.ai_mode}).`);
 
       step('4. Inspecting cited evidence...');
-      step(`   Top record: ${s.results[0]?.content?.slice(0,60)}`);
+      step(`   Top record: ${s.results[0]?.content?.slice(0,60) || 'none'}`);
 
       step('5. Exploring timeline...');
       const t = await api.timeline(g.case_id);
@@ -39,20 +43,24 @@ const GuidedDemo = () => {
       const gr = await api.graph(g.case_id);
       step(`   ${gr.stats.node_count} nodes, ${gr.stats.edge_count} edges.`);
 
-      step('7. Investigating an anomaly...');
+      step('7. Asking the evidence-grounded assistant...');
+      const ans = await api.assistant.ask(g.case_id, 'Show messages about financial transfers');
+      step(`   Assistant mode: ${ans.mode}, ${ans.citations.length} citation(s), insufficient_evidence=${ans.insufficient_evidence}.`);
+
+      step('8. Investigating an anomaly...');
       await api.anomalies.detect(g.case_id);
       const an = await api.anomalies.list(g.case_id);
       step(`   ${an.length} anomalies detected.`);
 
-      step('8. Reviewing custody trail...');
+      step('9. Reviewing custody trail...');
       const audit = await api.audit.case(g.case_id);
       step(`   ${audit.length} custody events.`);
 
-      step('9. Generating forensic report...');
+      step('10. Generating forensic report...');
       const rep = await api.reports.create({ case_id: g.case_id, report_type: 'investigation', format: 'pdf' });
       step(`   Report generated: ${rep.filename}`);
 
-      step('10. Demo complete. All analysis performed by the backend.');
+      step('11. Demo complete. All analysis performed by the backend.');
     } catch (e: any) {
       step(`ERROR: ${e.message}`);
     } finally {
@@ -74,7 +82,7 @@ const GuidedDemo = () => {
           {log.length === 0 && <div style={{ color: 'var(--text-tertiary)' }}>Click start to begin.</div>}
         </div>
       </Card>
-      {log.some(l => l.startsWith('10.')) && <div style={{ marginTop: '1rem' }}><Badge variant="success"><CheckCircle size={14} /> Demo complete</Badge></div>}
+      {log.some(l => l.startsWith('11.')) && <div style={{ marginTop: '1rem' }}><Badge variant="success"><CheckCircle size={14} /> Demo complete</Badge></div>}
     </div>
   );
 };

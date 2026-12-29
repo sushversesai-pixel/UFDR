@@ -27,19 +27,20 @@ LOCATIONS = [
 CONTACTS = ["+1 (555) 019-2834", "+1 (555) 830-1129", "alex.smith@example.com", "unknown@protonmail.example"]
 
 
-def generate_case(db: Session, owner: User, size: str = "small", seed: int = 42) -> dict:
+def generate_case(db: Session, owner: User, size: str = "small", seed: int = 42,
+                  case_id: str | None = None, title: str | None = None) -> dict:
     rnd = random.Random(seed)
     rng_days = {"small": 7, "medium": 30, "large": 90}.get(size, 7)
     n_msgs = {"small": 60, "medium": 400, "large": 2000}.get(size, 60)
 
-    cid = f"DEMO-{seed}-{size.upper()}"
+    cid = case_id or f"DEMO-{seed}-{size.upper()}"
     existing = db.query(Case).filter(Case.case_id == cid).first()
     if existing:
         db.delete(existing)
         db.commit()
     case = Case(
         case_id=cid,
-        title="Synthetic Demonstration Case",
+        title=title or "Synthetic Demonstration Case",
         description="Deterministic synthetic forensic dataset for demonstration and evaluation. All data is fictional.",
         status="open",
         priority="medium",

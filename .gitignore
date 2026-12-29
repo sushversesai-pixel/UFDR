@@ -32,3 +32,14 @@ backend/data/
 backend/uploads/
 backend/vector_index/
 .env
+.env.*
+!.env.example
+
+# Python caches and local secrets
+__pycache__/
+*.pyc
+.pytest_cache/
+backend/data/initial_admin_credentials.txt
+initial_admin_credentials.txt
+.evidence_key
+backend/data/reports/

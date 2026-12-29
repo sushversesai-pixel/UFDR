@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
-import { ShieldCheck } from 'lucide-react';
 import { api } from '../api';
 
 const AuditTrail = () => {

@@ -29,11 +29,16 @@ function App() {
 
   useEffect(() => {
     const onStorage = () => setIsAuthenticated(!!getToken());
+    const onExpired = () => setIsAuthenticated(false);
     window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    window.addEventListener('ufdr-auth-expired', onExpired);
+    return () => {
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('ufdr-auth-expired', onExpired);
+    };
   }, []);
 
-  React.useEffect(() => {
+  useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 

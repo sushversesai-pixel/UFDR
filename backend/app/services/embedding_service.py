@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +16,9 @@ _MODEL_ERROR: str | None = None
 _FAISS = None
 try:
     import faiss  # type: ignore
+
     _FAISS = faiss
-except Exception as e:
+except Exception:
     _FAISS = None
 
 
@@ -37,6 +37,10 @@ def get_model():
     except Exception as e:
         _MODEL_ERROR = str(e)
         return None
+
+
+def semantic_available() -> bool:
+    return _FAISS is not None and get_model() is not None and not settings.lightweight_mode
 
 
 def _index_path(case_id: int) -> Path:
@@ -75,7 +79,7 @@ def index_records(case_id: int, records: list[Any]) -> None:
 
 
 def search_semantic(case_id: int, query: str, top_k: int = 20) -> list[dict[str, Any]]:
-    if _FAISS is None or not _index_path(case_id).exists():
+    if _FAISS is None or not _index_path(case_id).exists() or not _meta_path(case_id).exists():
         return []
     model = get_model()
     if model is None:
@@ -86,9 +90,9 @@ def search_semantic(case_id: int, query: str, top_k: int = 20) -> list[dict[str,
     except Exception:
         return []
     qv = embed_texts([query])
-    if qv is None:
+    if qv is None or index.ntotal == 0:
         return []
-    D, I = index.search(qv, min(top_k, index.ntotal))
+    D, I = index.search(qv, min(max(top_k, 1), index.ntotal))
     out = []
     for score, idx in zip(D[0], I[0]):
         if idx < 0 or idx >= len(meta):
@@ -100,5 +104,6 @@ def search_semantic(case_id: int, query: str, top_k: int = 20) -> list[dict[str,
 def rebuild_index(db, case_id: int) -> dict:
     from ..models import EvidenceRecord
     recs = db.query(EvidenceRecord).filter(EvidenceRecord.case_id == case_id).all()
-    index_records(case_id, recs)
-    return {"records": len(recs), "available": _FAISS is not None and get_model() is not None}
+    if recs and semantic_available():
+        index_records(case_id, recs)
+    return {"records": len(recs), "available": semantic_available(), "mode": "hybrid" if semantic_available() else "keyword-only"}
