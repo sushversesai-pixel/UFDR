@@ -2,9 +2,9 @@
 
 ## Status
 
-- **Local run**: verified on Windows with Python 3.11 and Node 24.
-- **Docker image**: build instructions are in the repository. See the CI/Docker notes below for the latest observed status.
-- **Public hosting**: not deployed by this repository. No free host with persistent SQLite storage and an always-on backend was selected or verified.
+- **Local run**: verified on Windows with Python 3.11 and Node 24, including the PowerShell scripts `setup.ps1`, `start.ps1`, and `stop.ps1` (syntax checked, not yet run end to end on a fresh machine).
+- **Docker image**: a multi-stage Dockerfile builds the frontend and runs one non-root uvicorn process. The local Docker daemon was not running on this machine, so local build and runtime are not verified. The GitHub Actions `docker` job builds the image and runs a smoke test (health, index title, login, stats, non-root UID).
+- **Public hosting**: not deployed yet. A free Render blueprint is ready in `render.yaml`. It needs the repository owner's Render account and secrets; see Option C.
 
 ## Option A: Local Windows (zero cost)
 
@@ -42,7 +42,7 @@ docker build -t ufdr-sentinel:local .
 docker run --rm -p 127.0.0.1:8000:8000 \
   -e UFDR_ENV=local \
   -e UFDR_JWT_SECRET="replace-with-32-plus-random-characters" \
-  -e UFDR_ADMIN_PASSWORD="YourStrongPass1" \
+  -e UFDR_ADMIN_PASSWORD="$UFDR_ADMIN_PASSWORD" \
   -v ufdr_data:/app/backend/data \
   -v ufdr_uploads:/app/backend/uploads \
   ufdr-sentinel:local
@@ -51,29 +51,38 @@ docker run --rm -p 127.0.0.1:8000:8000 \
 Notes:
 - Data persists in named volumes. Back up both data and uploads together.
 - The container runs with `UFDR_ENV=local` by default so it can start on a laptop. For any shared host set `UFDR_ENV=public` (or `production`), which requires secrets and blocks localhost CORS in production.
-- Tests for the container build are not claimed unless recorded in the PR.
+- Local Docker build and runtime could not be verified on this machine because the Docker daemon was not running. The CI Docker job is the verification path; check its result in the PR.
 
-## Option C: Public demo (honest assessment)
+## Windows PowerShell scripts
 
-A free always-on public demo needs: HTTPS, persistent disk for SQLite and uploads, environment secrets, and resource limits. Free tiers that sleep, use ephemeral disks, or forbid persistent disks do not fit.
+From the repository root in PowerShell:
 
-If you deploy publicly:
+```powershell
+.\setup.ps1     # create .venv, install requirements-core.txt, build the frontend
+.\start.ps1     # start one service on 127.0.0.1:8000 (checks the port first)
+.\stop.ps1      # stop the uvicorn process on port 8000 only if it matches app.main
+```
 
-1. Use a host that provides a persistent volume.
-2. Set:
-   - `UFDR_ENV=public`
-   - `UFDR_JWT_SECRET` (32+ random chars)
-   - `UFDR_ADMIN_PASSWORD` (strong; keep the admin account private)
-   - `UFDR_DEMO_MODE=true`
-   - `UFDR_VISITOR_PASSWORD` (shared read-only login)
-   - `UFDR_LIGHTWEIGHT_MODE=true`
-   - `UFDR_ALLOW_SELF_REGISTRATION=false`
-   - `UFDR_CORS_ORIGINS=https://your-domain`
-3. Put HTTPS termination and request-size limits at a reverse proxy in front of one uvicorn worker. Do not expose uvicorn directly.
-4. Use only synthetic data. Never upload real evidence to a public instance.
-5. Accept the limits: in-memory rate limits are per process, single worker only; no external audit anchoring; no backups unless you configure them.
+The scripts bind to localhost only, do not kill unrelated processes, and print clear next steps when a port is busy.
+
+## Option C: Public demo on Render (free blueprint)
+
+`render.yaml` defines one free Docker web service for a synthetic-data demo. Because the free plan has an ephemeral disk, the app is stateless: on start it recreates the synthetic demo case from the seed and creates the read-only visitor account. All data is lost on restart or redeploy.
+
+Steps for the owner:
+
+1. Create a Render account and connect the GitHub repository `sushversesai-pixel/UFDR`.
+2. Choose **New > Blueprint** and select `render.yaml` on the release branch.
+3. Set these secret values in the Render dashboard (do not commit them): `UFDR_ADMIN_PASSWORD`, `UFDR_VISITOR_PASSWORD`, `UFDR_JWT_SECRET` (32+ random characters). Set `UFDR_CORS_ORIGINS` to the real `https://<service>.onrender.com` URL that Render assigns.
+4. Wait for the deploy, open the URL, sign in as the visitor, and confirm the PUBLIC DEMO badge and a synthetic case.
+
+`render.yaml` sets: `UFDR_ENV=public`, `UFDR_DEMO_MODE=true`, `UFDR_LIGHTWEIGHT_MODE=true`, `UFDR_ALLOW_SELF_REGISTRATION=false`, `UFDR_FRONTEND_DIR=/app/dist`, and the fixed admin/visitor emails. The Dockerfile listens on `$PORT`.
+
+Limits of the free service: 512 MB RAM, CPU shared, sleeps after idle time (first request is slow), ephemeral disk, single worker. Use only synthetic data. Never upload real evidence. Sign in as admin only for maintenance; do not put real passwords or evidence in the demo.
 
 Do not claim a deployed URL until it exists and you have opened it.
+
+For a host with a persistent volume, set the same variables and add a volume for `/app/backend/data` and `/app/backend/uploads`.
 
 ## Environment checklist for production
 

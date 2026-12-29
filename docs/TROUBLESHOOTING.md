@@ -19,12 +19,24 @@ Demo mode is on in a public mode. Set `UFDR_VISITOR_PASSWORD` (10+ chars, upper,
 ## Frontend loads but every request fails with CORS or CSP errors
 
 - For dev mode, make sure `UFDR_CORS_ORIGINS` includes the page origin (`http://localhost:5173` and/or `http://127.0.0.1:5173`).
-- `VITE_API_BASE` changes the API base URL at build time. The default is `http://127.0.0.1:8000`.
+- `VITE_API_BASE` changes the API base URL at build time. The default is `http://127.0.0.1:8000` in Vite dev mode and the same origin (`''`) in a production build.
 - For single-service mode, build the frontend (`npm run build`) and open the FastAPI port (8000), not the Vite port. The CSP allows connections only to the same origin.
 
 ## `scikit-learn` fails to import: "Application Control policy has blocked this file"
 
-This machine blocks the sklearn `_partitioner` DLL. The anomaly service treats sklearn as optional and uses a numpy z-score fallback. Semantic search needs FAISS and sentence-transformers, not sklearn. To avoid downloads and heavy imports entirely, set `UFDR_LIGHTWEIGHT_MODE=true`. The test suite uses lightweight mode; the semantic test is skipped unless `UFDR_TEST_SEMANTIC=1`.
+This can happen on a Windows machine with Application Control. The anomaly service treats sklearn as optional and uses a numpy z-score fallback. On the current machine sklearn now imports correctly and the Isolation Forest path runs. To avoid downloads and heavy imports entirely, set `UFDR_LIGHTWEIGHT_MODE=true`. The test suite uses lightweight mode; the semantic test is skipped unless `UFDR_TEST_SEMANTIC=1`.
+
+## Playwright web server timed out
+
+The server imports the app before it starts. On a slow or busy machine this can take 30 seconds or more. The config allows 240 seconds (`playwright.config.ts`). Close other heavy apps and retry. For local runs set `PW_CHANNEL=chrome` to use installed Chrome; in CI run `npx playwright install --with-deps chromium`.
+
+## Evidence download returns HTTP 409
+
+The stored file is encrypted and cannot be decrypted with the current key. Check that `UFDR_ENCRYPTION_KEY` or `<data_dir>/.evidence_key` is the same key that was used at upload. If the key was lost, the stored file cannot be recovered. Verify also reports `intact: false` with `current_hash: null`.
+
+## Audit chain shows `valid: false` after upgrading
+
+Regenerating a demo case used to delete its audit events and break the chain. This is fixed: regeneration now keeps the case row and its audit events. If an older database already has a broken chain, use a fresh data directory for demos, or keep the old database as evidence of the earlier state.
 
 ## pip install fails for a heavy package
 
@@ -63,6 +75,10 @@ In demo mode, dataset generation is admin-only and large generation is disabled.
 ## Reports fail or download does not start
 
 Ensure you are signed in with a non-visitor account (visitor is read-only). For direct downloads, the API sets `Content-Disposition` and the frontend uses an authenticated fetch. If a browser extension blocks blob downloads, try another browser.
+
+## Start scripts on Windows
+
+Use `setup.ps1` once to create `backend\.venv`, install core dependencies, and build the frontend. Start with `start.ps1`. If port 8000 is busy, `start.ps1 -Port 8010` shows the process that holds the port and does not kill it. `stop.ps1` stops only a uvicorn process whose command line matches `app.main`.
 
 ## Tests fail on my machine
 

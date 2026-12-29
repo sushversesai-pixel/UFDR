@@ -31,11 +31,15 @@ const Settings = () => {
   }, []);
 
   useEffect(() => {
-    if (activeTab === 'system') {
-      setStatusError('');
-      api.systemStatus().then(setStatus).catch(e => setStatusError(e.message));
+    if (activeTab !== 'system' || !me) return;
+    if (me.role !== 'admin') {
+      setStatus(null);
+      setStatusError('Only administrators can view system status.');
+      return;
     }
-  }, [activeTab]);
+    setStatusError('');
+    api.systemStatus().then(setStatus).catch(e => setStatusError(e.message));
+  }, [activeTab, me]);
 
   const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -158,7 +162,11 @@ const Settings = () => {
               <p>Runtime configuration and counts. Admin only.</p>
             </div>
             {statusError && (
-              <p style={{ color: 'var(--warning-color)' }}>{statusError === 'HTTP 403' ? 'Only administrators can view system status.' : statusError}</p>
+              <p style={{ color: 'var(--warning-color)' }}>
+                {statusError.includes('403') || statusError.toLowerCase().includes('permission') || statusError.toLowerCase().includes('insufficient')
+                  ? 'Only administrators can view system status.'
+                  : statusError}
+              </p>
             )}
             {status && (
               <div className="settings-form">

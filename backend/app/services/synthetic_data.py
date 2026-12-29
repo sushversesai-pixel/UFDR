@@ -3,12 +3,16 @@ from __future__ import annotations
 
 import json
 import random
+import shutil
 from datetime import datetime, timedelta, timezone
 
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
-from ..models import Case, Device, Evidence, EvidenceRecord, User
+from ..models import (
+    Anomaly, Bookmark, Case, CaseNote, Device, Entity, Evidence, EvidenceRecord,
+    Report, User,
+)
 
 settings = get_settings()
 from .ingestion import normalize_record
@@ -36,19 +40,43 @@ def generate_case(db: Session, owner: User, size: str = "small", seed: int = 42,
     cid = case_id or f"DEMO-{seed}-{size.upper()}"
     existing = db.query(Case).filter(Case.case_id == cid).first()
     if existing:
-        db.delete(existing)
+        # Regenerate in place. The case row and its append-only audit events are
+        # kept so the hash-linked chain stays valid. Only derived data is removed.
+        for rep in db.query(Report).filter(Report.case_id == existing.id).all():
+            report_file = settings.data_dir / "reports" / rep.filename
+            if report_file.exists():
+                report_file.unlink()
+        for model in (Anomaly, Bookmark, CaseNote, Report, Entity, EvidenceRecord, Evidence, Device):
+            for row in db.query(model).filter(model.case_id == existing.id).all():
+                db.delete(row)
+        db.flush()
+        for p in (settings.vector_dir / f"case_{existing.id}.faiss", settings.vector_dir / f"case_{existing.id}.json"):
+            if p.exists():
+                p.unlink()
+        old_uploads = settings.upload_dir / f"case_{existing.id}"
+        if old_uploads.exists():
+            shutil.rmtree(old_uploads, ignore_errors=True)
+        case = existing
+        case.title = title or "Synthetic Demonstration Case"
+        case.description = "Deterministic synthetic forensic dataset for demonstration and evaluation. All data is fictional."
+        case.status = "open"
+        case.priority = "medium"
+        case.archived = False
+        case.owner_id = owner.id
         db.commit()
-    case = Case(
-        case_id=cid,
-        title=title or "Synthetic Demonstration Case",
-        description="Deterministic synthetic forensic dataset for demonstration and evaluation. All data is fictional.",
-        status="open",
-        priority="medium",
-        owner_id=owner.id,
-    )
-    db.add(case)
-    db.commit()
-    db.refresh(case)
+        db.refresh(case)
+    else:
+        case = Case(
+            case_id=cid,
+            title=title or "Synthetic Demonstration Case",
+            description="Deterministic synthetic forensic dataset for demonstration and evaluation. All data is fictional.",
+            status="open",
+            priority="medium",
+            owner_id=owner.id,
+        )
+        db.add(case)
+        db.commit()
+        db.refresh(case)
 
     device = Device(case_id=case.id, name="Synthetic Phone A", device_type="mobile", metadata_json=json.dumps({"os": "Android 14"}))
     db.add(device)

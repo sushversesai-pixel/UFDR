@@ -1,0 +1,18 @@
+# Gitleaks configuration.
+# Allows only the documented synthetic test credentials used by CI and E2E tests.
+# Real secrets must never be added to the repository.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "generic-api-key"
+
+[rules.allowlist]
+description = "Synthetic CI and E2E test credentials only"
+regexes = [
+  '''CiTestAdmin2026!''',
+  '''ci-test-secret-value-not-a-real-secret-1234567890''',
+  '''E2eAdmin!2026''',
+  '''VisitorDemo!2026''',
+  '''Investigator!2026''',
+]

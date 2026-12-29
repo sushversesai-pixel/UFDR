@@ -24,6 +24,9 @@ This document explains what integrity guarantees the system provides and what it
 - Key comes from `UFDR_ENCRYPTION_KEY` or a generated `<data_dir>/.evidence_key` (gitignored).
 - Format uses Fernet with the magic prefix `UFDRENC1\x00`.
 - Default is off. Key rotation and hardware-backed key storage are not implemented.
+- Verified behaviour (`backend/tests/test_encryption.py`): the stored evidence file is encrypted, the plaintext is not in the file, the SHA-256 of the plaintext is unchanged, verify and download return the original bytes, parsing uses a temporary plaintext file that is removed, logs do not contain evidence text, another user gets 403, duplicate detection works, a wrong key gives `intact: false` and download returns HTTP 409, and a corrupted ciphertext is detected.
+- Scope limit: **only stored evidence files are encrypted.** Normalized records, entities, anomaly and location rows, reports, and the SQLite database stay plaintext. Protection against someone with database access needs full-disk encryption or a separate database encryption layer.
+- If the key file is lost or replaced, the stored files cannot be decrypted. Keep a safe offline copy of the key.
 
 ## Timestamps
 
@@ -38,6 +41,8 @@ This document explains what integrity guarantees the system provides and what it
 - `GET /api/audit/verify` recomputes the whole chain and reports `valid`, `event_count`, and `broken_event_ids`.
 - `GET /api/cases/{case_id}/audit` returns the case trail; `GET /api/audit/recent` is scoped to the caller's cases unless admin.
 - Events are recorded for: login-independent actions such as case create/update/archive, note added, upload, integrity verification, download, search index rebuild, anomaly detection and review, report generation and download, demo dataset generation, integration config changes, and user management.
+
+Audit events are append-only in normal use and are not deleted when a case is archived. When the synthetic demo generator replaces an existing demo case for the same seed, it reuses the case row and removes only derived data (evidence, records, entities, anomalies, notes, bookmarks, reports, devices), so prior audit events stay attached and the hash chain stays valid. This is covered by `test_demo_regeneration_keeps_audit_chain_valid`.
 
 Limitations: the chain is local and tamper-evident only. There is no write-once media, signing key separation, or external timestamp authority. The database owner can rebuild the chain.
 

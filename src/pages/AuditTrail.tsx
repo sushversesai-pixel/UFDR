@@ -22,7 +22,7 @@ const AuditTrail = () => {
     <div style={{ padding: '1rem' }}>
       <h2>Audit & Chain of Custody</h2>
       <div style={{ marginBottom: '1rem', display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-        <select className="ui-select" value={caseId} onChange={e => setCaseId(e.target.value)}>
+        <select className="ui-select" style={{ maxWidth: '320px' }} aria-label="Audit case" value={caseId} onChange={e => setCaseId(e.target.value)}>
           {cases.map(c => <option key={c.id} value={c.case_id}>{c.case_id}</option>)}
         </select>
         {verify && <Badge variant={verify.valid ? 'success' : 'danger'}>{verify.valid ? 'Chain valid' : 'Chain broken'} • {verify.event_count} events</Badge>}

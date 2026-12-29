@@ -43,3 +43,8 @@ backend/data/initial_admin_credentials.txt
 initial_admin_credentials.txt
 .evidence_key
 backend/data/reports/
+
+# Frontend/browser test artifacts
+test-results/
+playwright-report/
+e2e-run.log

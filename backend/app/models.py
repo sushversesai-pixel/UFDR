@@ -58,7 +58,8 @@ class Case(Base):
     records = relationship("EvidenceRecord", back_populates="case", cascade="all, delete-orphan")
     entities = relationship("Entity", back_populates="case", cascade="all, delete-orphan")
     anomalies = relationship("Anomaly", back_populates="case", cascade="all, delete-orphan")
-    audit_events = relationship("AuditEvent", back_populates="case", cascade="all, delete-orphan")
+    # Audit events are append-only custody records. They are not deleted with a case.
+    audit_events = relationship("AuditEvent", back_populates="case")
     notes = relationship("CaseNote", back_populates="case", cascade="all, delete-orphan")
     bookmarks = relationship("Bookmark", back_populates="case", cascade="all, delete-orphan")
     reports = relationship("Report", back_populates="case", cascade="all, delete-orphan")

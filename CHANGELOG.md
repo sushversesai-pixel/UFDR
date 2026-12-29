@@ -12,7 +12,7 @@ All notable changes are listed here. This project follows semantic versioning fo
 - JWT now includes `iss`, `aud`, `jti`, and validates `exp` and `sub`.
 - Added password policy (10+ chars, upper, lower, digit), per-email login throttling, request size cap, and tighter CSP (no external fonts).
 - Removed unused Firebase files and dependencies; removed hardcoded credential hint from the login page.
-- Added optional Fernet encryption at rest for stored evidence.
+- Added optional Fernet encryption at rest for stored evidence, with tests for round trip, hash preservation, temporary plaintext cleanup, wrong key, corrupt ciphertext, and key-file reuse. Encrypted download failure now returns HTTP 409 instead of a server error.
 
 ### Forensic integrity
 
@@ -21,6 +21,7 @@ All notable changes are listed here. This project follows semantic versioning fo
 - Coordinates are validated; invalid and missing counts are reported.
 - Audit hash payload now includes case ID and target; reports include audit chain summary and evidence hashes.
 - Report generation rewritten: fixes case ID handling, separates confirmed anomalies from analyst annotations, and adds traceability fields and limitations.
+- Fixed audit-chain break on demo dataset regeneration: the case row and audit events are kept, and only derived data is removed. Audit events are no longer cascade-deleted with a case.
 
 ### Analysis quality
 
@@ -34,6 +35,9 @@ All notable changes are listed here. This project follows semantic versioning fo
 
 ### Frontend
 
+- Production API base now defaults to the same origin, so the built app works from one FastAPI server and matches the CSP. Vite dev still uses `http://127.0.0.1:8000`.
+- Header shows a PUBLIC DEMO badge when demo mode is on and refreshes the case list when the assistant opens.
+- Settings skips the admin-only system status call for non-admins, removing console 403 noise.
 - API client rewritten with auth-expired handling and real downloads.
 - Settings page now shows real account data, working password change, and admin-only system status; placeholder settings are labeled unavailable.
 - Sidebar hides admin and write-only items by role.
@@ -42,10 +46,14 @@ All notable changes are listed here. This project follows semantic versioning fo
 
 ### Tests, evaluation, docs
 
-- New test suite: 81 passed, 1 skipped (optional semantic test).
-- Added reproducible benchmark `backend/evaluation/run_benchmark.py` and recorded results in `docs/EVALUATION.md`.
+- Backend test suite: 94 passed, 1 skipped (optional semantic test; passes when the model is cached and `UFDR_TEST_SEMANTIC=1`). Added `test_encryption.py`, `test_ai_optional.py`, and a demo-regeneration audit-chain test.
+- Added Playwright browser tests (`e2e/workflow.spec.ts`, `e2e/visuals.spec.ts`) and a screenshot capture of 11 real screens. Two workflow tests passed, including RBAC and responsive checks; one visual test passed and wrote `docs/assets/screenshots/`.
+- Added reproducible benchmark `backend/evaluation/run_benchmark.py` with `--mode lightweight|hybrid`; recorded both runs in `docs/EVALUATION.md`. Hybrid search gave the same top-5 ranking and MRR as lightweight on the small labelled set, with higher memory use (about 206 MB peak vs 11 MB).
+- Added Windows PowerShell scripts `setup.ps1`, `start.ps1`, and `stop.ps1`.
+- Added `render.yaml` and `.dockerignore`; Dockerfile now honors `$PORT`.
+- Fixed `npm audit` findings (25 before, 0 after `npm audit fix`).
 - Added architecture, threat model, forensic integrity, parser compatibility, demo guide, deployment, troubleshooting, and portfolio/interview docs.
-- CI updated: backend tests, frontend lint and build, dependency audit reports, secret scan, Docker build.
+- CI updated: backend tests, frontend lint and build, browser E2E job, optional AI job, secret scan, Docker build with smoke test.
 
 ## 1.0.0 (initial Sentinel rebuild, commit 1e8620a)
 

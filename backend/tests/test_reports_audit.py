@@ -122,6 +122,23 @@ def test_audit_case_events_and_chain_valid(client, admin_headers, new_case):
     assert "limitations" in v and "privileged" in v["limitations"].lower()
 
 
+def test_demo_regeneration_keeps_audit_chain_valid(client, admin_headers):
+    for _ in range(2):
+        r = client.post("/api/demo/generate", json={"size": "small", "seed": 909}, headers=admin_headers)
+        assert r.status_code == 200, r.text
+    v = client.get("/api/audit/verify", headers=admin_headers).json()
+    assert v["valid"] is True
+    # The previous demo events are kept, not deleted.
+    from app.database import SessionLocal
+    from app.models import AuditEvent
+    db = SessionLocal()
+    try:
+        kept = db.query(AuditEvent).filter(AuditEvent.event_type == "demo_dataset_generated").all()
+        assert len(kept) >= 2
+    finally:
+        db.close()
+
+
 def test_audit_tamper_detected_and_restorable(client, admin_headers, new_case):
     from app.database import SessionLocal
     from app.models import AuditEvent

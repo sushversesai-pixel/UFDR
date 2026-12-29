@@ -35,11 +35,11 @@ UFDR Sentinel processes untrusted evidence files and serves a local or internet-
 | Malicious SQLite evidence | Opened read-only and immutable, `query_only` and `trusted_schema=OFF`, identifiers quoted. | Very large tables are capped by record limit. |
 | Oversized uploads / body | Early body size check and streamed limit. | Reverse proxy limits should also be set. |
 | Prompt injection in evidence | Deterministic interpretation, injection patterns removed and flagged, explicit untrusted-data notice; no tool execution by the assistant. | Pattern list is not exhaustive; an optional LLM could still be influenced within the prompt. |
-| Data at rest exposure | Optional Fernet encryption for evidence files; SHA-256 on plaintext. | Off by default. Database itself is not encrypted. Key file sits next to data unless env key is used. |
-| Audit log tampering | Hash-linked chain with verify endpoint. | Privileged DB actor can recompute the chain. No external anchoring. |
+| Data at rest exposure | Optional Fernet encryption for evidence files; SHA-256 on plaintext. Encrypted download returns 409 on decrypt failure. | Off by default. Only evidence files are encrypted; SQLite records, entities, and reports are plaintext. Key file sits next to data unless env key is used. No key rotation; a lost key blocks decryption. |
+| Audit log tampering | Hash-linked chain with verify endpoint. Events are not deleted on archive or demo regeneration. | Privileged DB actor can recompute the chain. No external anchoring. |
 | Report tampering | Report SHA-256 stored in DB; download sends `X-Report-SHA256`. | Recipient must verify the hash out of band. |
-| Public demo resource abuse | Demo mode restricts generation to admins, disables large dataset generation, stricter assistant rate limit; lightweight mode avoids model downloads. | Single-process in-memory limits; no global quotas. |
-| Model or package supply chain | Pinned requirements, CI dependency audit report, secret scan. | Audits are report-only and were not run on GitHub yet. |
+| Public demo resource abuse | Demo mode restricts generation to admins, disables large dataset generation, stricter assistant rate limit; lightweight mode avoids model downloads; Render free plan has 512 MB and an ephemeral disk. | Single-process in-memory limits; no global quotas; free instance sleeps when idle. |
+| Model or package supply chain | Pinned requirements, CI dependency audit report, secret scan. `npm audit fix` resolved all 25 findings (0 remain). | Python audits are report-only; new advisories can appear at any time. |
 
 ## Out of scope
 

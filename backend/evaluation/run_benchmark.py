@@ -35,7 +35,14 @@ os.environ["UFDR_JWT_SECRET"] = "evaluation-secret-value-that-is-long-enough-123
 os.environ["UFDR_ADMIN_EMAIL"] = "admin@ufdr.local"
 os.environ["UFDR_ADMIN_PASSWORD"] = "EvalAdmin!2026"
 os.environ["UFDR_ALLOW_SELF_REGISTRATION"] = "false"
-os.environ["UFDR_LIGHTWEIGHT_MODE"] = "true"
+# --mode hybrid runs the optional embedding model (uses cached model, CPU only).
+_EVAL_MODE = "lightweight"
+if "--mode" in sys.argv:
+    try:
+        _EVAL_MODE = sys.argv[sys.argv.index("--mode") + 1]
+    except IndexError:
+        pass
+os.environ["UFDR_LIGHTWEIGHT_MODE"] = "true" if _EVAL_MODE == "lightweight" else "false"
 os.environ["UFDR_RATE_LIMIT_PER_MINUTE"] = "1000000"
 os.environ["UFDR_LOGIN_RATE_LIMIT_PER_MINUTE"] = "1000000"
 os.environ["UFDR_OLLAMA_URL"] = ""
@@ -93,6 +100,7 @@ def percentile(values: list[float], p: float) -> float:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default="")
+    parser.add_argument("--mode", choices=["lightweight", "hybrid"], default=_EVAL_MODE)
     args = parser.parse_args()
 
     tracemalloc.start()
@@ -102,6 +110,7 @@ def main() -> int:
             "platform": platform.platform(),
             "python": platform.python_version(),
             "ai_mode": ai_mode(),
+            "requested_mode": args.mode,
             "lightweight_mode": os.environ.get("UFDR_LIGHTWEIGHT_MODE"),
             "ollama": "disabled",
             "data": "synthetic",

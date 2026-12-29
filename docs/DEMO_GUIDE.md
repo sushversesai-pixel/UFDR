@@ -4,18 +4,17 @@ Goal: show a complete, traceable workflow on synthetic data with zero cost.
 
 ## Before you start
 
-1. Start the backend in lightweight mode:
-   ```bat
-   cd backend
-   set UFDR_LIGHTWEIGHT_MODE=true
-   python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
-   ```
-2. If this is the first start, read `backend/data/initial_admin_credentials.txt` for the one-time admin password. Otherwise use the password you set in `UFDR_ADMIN_PASSWORD`.
-3. Build and open the app (or use the Vite dev server):
-   ```bat
-   npm run build
-   ```
-   Open http://127.0.0.1:8000 and sign in.
+1. Run setup once: `powershell -ExecutionPolicy Bypass -File setup.ps1` (creates the venv, installs core dependencies, builds the frontend).
+2. Start the single service: `powershell -ExecutionPolicy Bypass -File start.ps1` (lightweight mode on 127.0.0.1:8000).
+3. If this is the first start, read `backend/data/initial_admin_credentials.txt` for the one-time admin password. Otherwise use the password you set in `UFDR_ADMIN_PASSWORD`.
+4. Open http://127.0.0.1:8000 and sign in.
+
+Manual start without the script:
+```bat
+cd backend
+set UFDR_LIGHTWEIGHT_MODE=true
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
 ## Script
 
@@ -51,13 +50,16 @@ Goal: show a complete, traceable workflow on synthetic data with zero cost.
 
 ## If you show the public demo mode
 
-- Set `UFDR_DEMO_MODE=true`, `UFDR_VISITOR_PASSWORD`, and `UFDR_ENV=public` plus secrets per `DEPLOYMENT.md`.
-- Sign in as the visitor. Show that write pages are hidden and direct write API calls return 403. Only synthetic cases are present.
+- Use the prepared `render.yaml` blueprint or set `UFDR_DEMO_MODE=true`, `UFDR_VISITOR_PASSWORD`, and `UFDR_ENV=public` plus secrets per `DEPLOYMENT.md`.
+- Sign in as the visitor. Show the PUBLIC DEMO badge, that write pages are hidden, and that direct write API calls return 403. Only synthetic cases are present.
 - Say clearly that all demo data is fictional.
+- On the free Render plan the disk is ephemeral: data resets on restart, and the first request after idle is slow.
+- The public demo is not deployed yet; do not show a URL until the owner deploys it and opens it.
 
 ## Honest statements to use
 
 - "The assistant retrieves and cites records. It does not decide guilt."
 - "Impossible travel and anomalies are leads. Timezone errors or GPS error can cause false positives."
-- "Semantic search is optional and was not enabled in this run."
+- "Semantic search is optional. In lightweight mode the app uses keyword-only retrieval."
+- "Anomaly scores are leads for review. Isolation Forest is optional and falls back to a z-score method."
 - "This is not deployed to a public URL unless I show you one."

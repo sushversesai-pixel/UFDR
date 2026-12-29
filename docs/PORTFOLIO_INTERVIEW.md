@@ -19,8 +19,9 @@ The project focuses on security and honest limits. It ships no default password,
 - Implemented SHA-256 integrity verification, an optional Fernet encryption-at-rest mode, a hash-linked audit chain with verification, and traceable PDF/DOCX/JSON/CSV reports listing evidence hashes and record references.
 - Built deterministic evidence-grounded retrieval with citations, prompt-injection text removal and flagging, and an insufficient-evidence response; added optional hybrid retrieval (0.55 semantic + 0.45 keyword) and documented its fallback behavior.
 - Implemented offline location intelligence (SVG map, no external map requests) with haversine transitions and impossible-travel flags linked to evidence references and methodology.
-- Wrote an 82-case pytest suite (81 passed, 1 skipped optional semantic test) covering auth/RBAC, cross-case isolation, parser safety, ingestion, analysis, reports, and demo end-to-end flow.
-- Added a reproducible synthetic evaluation script and recorded measured results: email entity F1 1.0 on a small controlled synthetic dataset, top-5 recall 1.0 and MRR 1.0 for three labelled synthetic queries, correct impossible-travel flag on the inserted pair, and 11.14 MB peak traced Python memory in lightweight mode (see `docs/EVALUATION.md` for environment and caveats).
+- Wrote a 95-test pytest suite (94 passed, 1 skipped optional semantic test; passes with the cached model) covering auth/RBAC, cross-case isolation, parser safety, ingestion, analysis, encryption at rest, Isolation Forest and fallback, reports, audit chain, and demo end-to-end flow.
+- Added Playwright browser tests against a real backend: a 25-step investigation workflow with RBAC and responsive checks, plus capture of 11 real screenshots.
+- Added a reproducible synthetic evaluation script and recorded measured results: email entity F1 1.0 on a small controlled synthetic dataset, top-5 recall 1.0 and MRR 1.0 for three labelled synthetic queries, correct impossible-travel flag on the inserted pair, and 11.14 MB peak traced Python memory in lightweight mode (about 206 MB in hybrid mode with the embedding model). Hybrid search gave the same ranking as lightweight on the small set (see `docs/EVALUATION.md` for environment and caveats).
 
 Adjust numbers if you re-run on another machine.
 
@@ -41,7 +42,7 @@ The legacy `POST /query` endpoint did not require a case ID per caller; it could
 
 ### 3. Why make AI optional?
 
-Cost, reproducibility, and portability. On a Windows laptop, heavy packages may be blocked by Application Control or need large downloads. Lightweight mode runs keyword-only search with no downloads. The anomaly service treats scikit-learn as optional and falls back to numpy z-scores. The app stays usable and tests stay deterministic.
+Cost, reproducibility, and portability. On a Windows laptop, heavy packages may need large downloads or can be blocked by security policy. Lightweight mode runs keyword-only search with no downloads. The anomaly service treats scikit-learn as optional and falls back to numpy z-scores. The app stays usable and tests stay deterministic.
 
 ### 4. How did you secure file ingestion?
 
@@ -57,7 +58,7 @@ Each event hashes the previous hash plus its payload, case, actor, and target. V
 
 ### 7. What would you do next?
 
-Add parser aliases and fixtures for real UFDR field layouts; replace the in-memory rate limiter with a shared store if deploying multi-worker; add external audit anchoring; add report hash verification in the UI; add key rotation for encryption; and run the GitHub Actions workflow and record its status.
+Add parser aliases and fixtures for real UFDR field layouts; replace the in-memory rate limiter with a shared store if deploying multi-worker; add external audit anchoring; add report hash verification in the UI; add key rotation and database encryption; deploy the Render demo and verify it; and watch the GitHub Actions runs for backend, frontend, E2E, secret scan, and Docker smoke test.
 
 ## Five-minute live demo outline
 
@@ -66,7 +67,9 @@ See `docs/DEMO_GUIDE.md`.
 ## What not to claim
 
 - Do not claim a public deployment unless you have a live URL you tested.
-- Do not claim semantic search accuracy; the semantic test is skipped by default and was not verified on the Windows machine.
+- Do not claim semantic search accuracy; the hybrid run matched lightweight on three small synthetic queries and did not improve them.
+- Do not claim local Docker runtime; only the CI Docker job verifies it.
+- Do not claim public deployment until the Render service exists and you opened it.
 - Do not call anomaly or location flags proof of wrongdoing.
 - Do not call the audit chain legally admissible chain of custody.
 - Do not claim native Cellebrite UFDR binary support.

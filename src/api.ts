@@ -4,7 +4,10 @@ import type {
   LocationData, Me, ReportRow, SearchResponse, SystemStatus, UserRow, VerifyResult,
 } from './types';
 
-export const BASE = import.meta.env.VITE_API_BASE || 'http://127.0.0.1:8000';
+// Production builds call the same origin that serves the app (FastAPI serves dist/).
+// The Vite dev server on :5173 calls the local backend on :8000 unless VITE_API_BASE is set.
+export const BASE =
+  import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '');
 
 export function getToken(): string | null {
   return localStorage.getItem('ufdr_token');

@@ -23,17 +23,19 @@ Report vulnerabilities privately to the repository owner (GitHub: `sushversesai-
 - **Upload safety**: streamed size cap, filename sanitization, unsupported format returns 415, ZIP traversal and symlink rejection, entry/size/compression-ratio/depth limits, defusedxml for XML, read-only immutable SQLite opens with quoted identifiers.
 - **Untrusted evidence**: evidence text is never executed. The assistant strips and flags instruction-like patterns and cites records only.
 - **Audit trail**: hash-linked events including case ID and target. `/api/audit/verify` checks the chain. Events cover login-independent actions such as case changes, uploads, verification, downloads, report generation, anomaly review, and user changes.
-- **Encryption at rest (optional)**: Fernet encryption of stored evidence with a key from `UFDR_ENCRYPTION_KEY` or `<data_dir>/.evidence_key`. Default off; SHA-256 is always computed on the plaintext.
+- **Encryption at rest (optional)**: Fernet encryption of stored evidence with a key from `UFDR_ENCRYPTION_KEY` or `<data_dir>/.evidence_key`. Default off; SHA-256 is always computed on the plaintext. Covered by `backend/tests/test_encryption.py`. Scope limit: evidence files only; SQLite records, entities, and reports are not encrypted.
+- **Audit retention**: audit events are append-only and are not deleted when a case is archived or when a demo dataset is regenerated.
 
 ## Known limitations (read before deploying)
 
 - The in-memory rate limiter and login throttle are per process and reset on restart. They are not shared across workers or instances.
 - The local audit chain is tamper-evident, not tamper-proof. An actor with database access can rewrite the chain. External anchoring or write-once storage is not implemented.
-- Encryption at rest is optional and off by default. Key management is file or environment based; key rotation is not implemented.
+- Encryption at rest is optional and off by default. It covers evidence files only; the database and reports stay plaintext. Key management is file or environment based; key rotation is not implemented, and a lost key means the stored evidence cannot be decrypted.
 - SHA-256 verification proves the stored file matches the recorded hash. It does not prove the original acquisition was lawful or unaltered before upload.
 - There is no multi-tenant isolation beyond case ownership, and no field-level database encryption.
 - The optional Ollama integration sends evidence snippets to the configured local Ollama URL. Do not point it at a remote service unless that is permitted.
 - No penetration test or third-party security audit has been done.
+- Dependencies: `npm audit` showed 25 findings (dev/build toolchain) before `npm audit fix`; 0 findings remain. Python dependency audit runs in CI as a report only.
 - No default admin credentials are shown in the UI. The login page reads `/api/auth/config` to decide whether sign-up is available.
 
 ## Safe deployment checklist

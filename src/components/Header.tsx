@@ -3,6 +3,7 @@ import { Bell, Moon, Sun, LogOut, MessageSquare, X, Send, ShieldAlert } from 'lu
 import { useLocation, Link } from 'react-router-dom';
 import { api } from '../api';
 import type { AssistantAnswer, AuditEventRow, CaseRow, Me } from '../types';
+interface DemoStatus { demo_mode: boolean; ai_mode: string; lightweight_mode: boolean; note?: string }
 import './Header.css';
 
 interface HeaderProps {
@@ -54,11 +55,24 @@ const Header: React.FC<HeaderProps> = ({ theme, toggleTheme, onLogout }) => {
   ]);
   const [recent, setRecent] = useState<AuditEventRow[]>([]);
   const [notifError, setNotifError] = useState('');
+  const [demo, setDemo] = useState<DemoStatus | null>(null);
 
   useEffect(() => {
     api.me().then(setMe).catch(() => setMe(null));
     api.cases.list().then(c => { setCases(c); if (c.length) setCaseId(c[0].case_id); }).catch(() => setCases([]));
+    api.demo.status().then(setDemo).catch(() => setDemo(null));
   }, []);
+
+  // Refresh the case list when the assistant opens so newly created cases appear.
+  useEffect(() => {
+    if (!isMessageOpen) return;
+    api.cases.list()
+      .then(c => {
+        setCases(c);
+        setCaseId(prev => (prev && c.some(x => x.case_id === prev)) ? prev : (c[0]?.case_id || ''));
+      })
+      .catch(() => setCases([]));
+  }, [isMessageOpen]);
 
   useEffect(() => {
     if (!showNotifications) return;
@@ -110,6 +124,14 @@ const Header: React.FC<HeaderProps> = ({ theme, toggleTheme, onLogout }) => {
         </div>
 
         <div className="header-actions">
+          {demo?.demo_mode && (
+            <span
+              title="Synthetic data only. Read-only visitor access. Active AI mode shown here."
+              style={{ fontSize: '0.7rem', fontWeight: 600, padding: '0.25rem 0.5rem', borderRadius: 999, border: '1px solid var(--warning-color)', color: 'var(--warning-color)', whiteSpace: 'nowrap' }}
+            >
+              PUBLIC DEMO • synthetic data • {demo.ai_mode}
+            </span>
+          )}
           <button className="action-btn" onClick={toggleTheme} aria-label="Toggle theme" title="Toggle theme">
             {theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />}
           </button>

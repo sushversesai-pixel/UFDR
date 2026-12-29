@@ -127,7 +127,10 @@ def download_evidence(case_id: str, evidence_id: int, user=Depends(get_current_u
     p = Path(e.stored_path)
     if not p.exists():
         raise HTTPException(404, "Evidence file missing")
-    content = read_plaintext(p) if is_encrypted_file(p) else p.read_bytes()
+    try:
+        content = read_plaintext(p) if is_encrypted_file(p) else p.read_bytes()
+    except Exception:
+        raise HTTPException(409, "Evidence file cannot be decrypted. Check the encryption key or file integrity.")
     append_event(db, "evidence_downloaded", case_id=case.id, actor_id=user.id, target_type="evidence", target_id=e.id)
     safe = e.original_filename.replace('"', "")
     return Response(content=content, media_type="application/octet-stream",
