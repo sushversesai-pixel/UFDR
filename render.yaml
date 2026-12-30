@@ -1,0 +1,40 @@
+# Render Blueprint for a free, read-only synthetic public demo.
+# The free instance has an ephemeral disk; the synthetic PUBLIC-DEMO case is
+# created deterministically on every start by UFDR_DEMO_MODE=true.
+# Secrets (UFDR_ADMIN_PASSWORD, UFDR_VISITOR_PASSWORD, UFDR_JWT_SECRET) are set
+# in the Render dashboard and are not stored in the repository.
+services:
+  - type: web
+    name: ufdr-sentinel-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: UFDR_ENV
+        value: public
+      - key: UFDR_DEMO_MODE
+        value: "true"
+      - key: UFDR_LIGHTWEIGHT_MODE
+        value: "true"
+      - key: UFDR_ALLOW_SELF_REGISTRATION
+        value: "false"
+      - key: UFDR_ENCRYPT_EVIDENCE_AT_REST
+        value: "false"
+      - key: UFDR_ADMIN_EMAIL
+        value: admin@ufdr.local
+      - key: UFDR_VISITOR_EMAIL
+        value: visitor@demo.local
+      - key: UFDR_JWT_SECRET
+        generateValue: true
+      - key: UFDR_ADMIN_PASSWORD
+        sync: false
+      - key: UFDR_VISITOR_PASSWORD
+        sync: false
+      - key: UFDR_CORS_ORIGINS
+        value: https://ufdr-sentinel-demo.onrender.com
+      - key: UFDR_FRONTEND_DIR
+        value: /app/dist
+      - key: UFDR_RATE_LIMIT_PER_MINUTE
+        value: "120"
+      - key: UFDR_LOGIN_RATE_LIMIT_PER_MINUTE
+        value: "20"

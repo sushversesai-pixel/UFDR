@@ -1,0 +1,31 @@
+services:
+  ufdr:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Required. No default password is shipped. Set these in a local .env file
+      # (never commit it) or in your shell before starting.
+      - UFDR_ENV=${UFDR_ENV:-public}
+      - UFDR_JWT_SECRET=${UFDR_JWT_SECRET:?Set UFDR_JWT_SECRET to a random string of at least 32 characters}
+      - UFDR_ADMIN_EMAIL=${UFDR_ADMIN_EMAIL:-admin@ufdr.local}
+      - UFDR_ADMIN_PASSWORD=${UFDR_ADMIN_PASSWORD:?Set UFDR_ADMIN_PASSWORD (10+ chars, upper, lower, digit)}
+      - UFDR_ADMIN_NAME=${UFDR_ADMIN_NAME:-Administrator}
+      - UFDR_LIGHTWEIGHT_MODE=true
+      - UFDR_DEMO_MODE=${UFDR_DEMO_MODE:-false}
+      - UFDR_VISITOR_EMAIL=${UFDR_VISITOR_EMAIL:-visitor@demo.local}
+      - UFDR_VISITOR_PASSWORD=${UFDR_VISITOR_PASSWORD:-}
+      - UFDR_ALLOW_SELF_REGISTRATION=false
+      - UFDR_ENCRYPT_EVIDENCE_AT_REST=${UFDR_ENCRYPT_EVIDENCE_AT_REST:-false}
+      - UFDR_ENCRYPTION_KEY=${UFDR_ENCRYPTION_KEY:-}
+      - UFDR_CORS_ORIGINS=${UFDR_CORS_ORIGINS:-http://127.0.0.1:8000}
+      - UFDR_RATE_LIMIT_PER_MINUTE=240
+      - UFDR_LOGIN_RATE_LIMIT_PER_MINUTE=20
+    volumes:
+      - ufdr_data:/app/backend/data
+      - ufdr_uploads:/app/backend/uploads
+    restart: unless-stopped
+
+volumes:
+  ufdr_data:
+  ufdr_uploads:

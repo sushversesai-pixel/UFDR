@@ -1,236 +1,115 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card } from '../components/ui/Card';
-import { Plus, File, Eye, Download, Loader } from 'lucide-react';
-import { collection, query, orderBy, onSnapshot, addDoc, Timestamp } from 'firebase/firestore';
-import { db } from '../firebase';
-import jsPDF from 'jspdf';
+import { Plus, File, Download, Loader } from 'lucide-react';
+import { api } from '../api';
+import type { CaseRow, ReportRow } from '../types';
 import './Reports.css';
 
 const Reports = () => {
-  const [exportFormat, setExportFormat] = useState<'PDF' | 'JSON'>('PDF');
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [caseSelection, setCaseSelection] = useState('CASE-2024-0412');
+  const [cases, setCases] = useState<CaseRow[]>([]);
+  const [caseId, setCaseId] = useState('');
+  const [format, setFormat] = useState<'pdf' | 'docx' | 'json' | 'csv'>('pdf');
   const [reportType, setReportType] = useState('investigation');
+  const [reports, setReports] = useState<ReportRow[]>([]);
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
-  const [previousReports, setPreviousReports] = useState<any[]>([]);
-
-  useEffect(() => {
-    const q = query(collection(db, 'reports'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, async (snapshot) => {
-      if (snapshot.empty) {
-        const seedData = [
-          { name: 'Investigation Report - CASE-2024-0412', date: '2024-03-15 16:45', size: '2.4 MB', format: 'PDF', type: 'pdf', createdAt: Timestamp.fromMillis(Date.now() - 3600000) },
-          { name: 'Communication Analysis - CASE-2024-0411', date: '2024-03-14 11:20', size: '1.8 MB', format: 'PDF', type: 'pdf', createdAt: Timestamp.fromMillis(Date.now() - 7200000) },
-          { name: 'Entity Extraction Report - CASE-2024-0410', date: '2024-03-13 09:15', size: '856 KB', format: 'JSON', type: 'json', createdAt: Timestamp.fromMillis(Date.now() - 86400000) }
-        ];
-        for (const item of seedData) {
-          await addDoc(collection(db, 'reports'), item);
-        }
-      } else {
-        setPreviousReports(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
-      }
-    });
-    return () => unsubscribe();
-  }, []);
-
-  const handleGenerate = async () => {
-    if (!caseSelection || !reportType) return;
-    setIsGenerating(true);
-    
-    setTimeout(async () => {
-      const newReport = {
-        name: `${reportType.charAt(0).toUpperCase() + reportType.slice(1)} Report - ${caseSelection}`,
-        date: new Date().toISOString().substring(0, 16).replace('T', ' '),
-        size: exportFormat === 'PDF' ? '1.2 MB' : '450 KB',
-        format: exportFormat,
-        type: exportFormat.toLowerCase(),
-        reportCategory: reportType,
-        createdAt: Timestamp.now()
-      };
-
-      try {
-        handleDownload(newReport.name, exportFormat.toLowerCase(), reportType);
-      } catch (e) {
-        console.error("Local download failed", e);
-      } finally {
-        setIsGenerating(false);
-      }
-
-      try {
-        // Run telemetry sync silently in background without blocking the core UI download UX
-        await addDoc(collection(db, 'reports'), newReport);
-      } catch (err) {
-        console.warn("Telemetry sync to Firestore failed. Database might not be provisioned yet.", err);
-      }
-    }, 1500);
+  const loadReports = async (cid: string) => {
+    if (!cid) return;
+    try {
+      setReports(await api.reports.list(cid));
+    } catch (e: any) {
+      setError(e.message);
+    }
   };
 
-  const handleDownload = (filename: string, extension: string, category: string = 'investigation') => {
-    if (extension === 'json') {
-      const content = JSON.stringify({ filename, category, status: 'Extracted Case Entities', timestamp: new Date().toISOString() }, null, 2);
-      const element = document.createElement("a");
-      const file = new Blob([content], {type: 'application/json'});
-      element.href = URL.createObjectURL(file);
-      element.download = `${filename.replace(/\s+/g, '_').toLowerCase()}.json`;
-      document.body.appendChild(element);
-      element.click();
-      document.body.removeChild(element);
-    } else {
-      const doc = new jsPDF();
-      doc.setFontSize(22);
-      doc.text("UFDR AI Analysis Report", 20, 30);
-      
-      doc.setFontSize(14);
-      doc.setTextColor(100);
-      doc.text(filename, 20, 45);
-      
-      doc.setFontSize(11);
-      doc.setTextColor(50);
-      doc.text(`Generated on: ${new Date().toLocaleString()}`, 20, 55);
-      doc.text(`Report Subject: ${category.toUpperCase()}`, 20, 62);
-      
-      doc.setDrawColor(200);
-      doc.line(20, 70, 190, 70);
-      
-      doc.setFontSize(12);
-      doc.setTextColor(0);
-      doc.text("EXECUTIVE SUMMARY", 20, 85);
-      doc.setFontSize(10);
-      doc.text("This automated extraction represents cryptographic and behavioral metrics isolated", 20, 95);
-      doc.text("from the target Universal Forensic Data stream.", 20, 100);
+  useEffect(() => {
+    api.cases.list()
+      .then(c => { setCases(c); if (c.length) { setCaseId(c[0].case_id); loadReports(c[0].case_id); } })
+      .catch(e => setError(e.message));
+  }, []);
 
-      doc.setFontSize(12);
-      doc.text("DETAILED FINDINGS", 20, 115);
-      
-      doc.setFontSize(10);
-      if (category === 'communication') {
-        doc.text("• Detected 14,234 total SMS and encrypted messages.", 25, 125);
-        doc.text("• Top Contact: +1 (555) 019-2834 (84 interactions).", 25, 135);
-        doc.text("• Unusual Spike: 214 messages exchanged between 02:00 AM - 04:00 AM on March 12.", 25, 145);
-        doc.text("• WhatsApp, Signal, and iMessage databases successfully decrypted.", 25, 155);
-      } else if (category === 'entity') {
-        doc.text("• Extracted 11 distinct Real-World Entities.", 25, 125);
-        doc.text("• Persons of Interest: John Doe (Primary), Alex Smith, Sarah Connor.", 25, 135);
-        doc.text("• Discovered 3 associated phone numbers across 2 carriers.", 25, 145);
-        doc.text("• Mapped 4 frequent GPS locations, including 1 anomalous warehouse visit.", 25, 155);
-      } else if (category === 'timeline') {
-        doc.text("• March 10, 14:00 - Device connected to unknown WiFi network.", 25, 125);
-        doc.text("• March 12, 02:30 - GPS location recorded outside normal commute pattern.", 25, 135);
-        doc.text("• March 14, 09:15 - Burst deletion of 12 messages detected.", 25, 145);
-        doc.text("• March 15, 08:00 - UFDR forensic extraction initiated by agency.", 25, 155);
-      } else {
-        doc.text("• Processed 1.2M forensic records successfully without corruption.", 25, 125);
-        doc.text("• Detected 4 high-risk anomalous behavioral patterns.", 25, 135);
-        doc.text("• Extracted 11 exact entities (Persons, Phones, Locations).", 25, 145);
-        doc.text("• No encrypted volumes detected in primary partition.", 25, 155);
-      }
-      
-      doc.save(`${filename.replace(/\s+/g, '_').toLowerCase()}.pdf`);
+  const generate = async () => {
+    if (!caseId) return;
+    setGenerating(true); setError(''); setNotice('');
+    try {
+      const res = await api.reports.create({ case_id: caseId, report_type: reportType, format });
+      await loadReports(caseId);
+      await api.reports.download(caseId, res.id, res.filename || 'report');
+      setNotice(`Generated ${res.filename}. SHA-256: ${res.file_hash}`);
+    } catch (e: any) {
+      setError(e.message);
+    } finally {
+      setGenerating(false);
+    }
+  };
+
+  const download = async (r: ReportRow) => {
+    setError('');
+    try {
+      await api.reports.download(caseId, r.id, r.filename);
+    } catch (e: any) {
+      setError(e.message);
     }
   };
 
   return (
     <div className="reports-page">
       <Card className="generate-report-card">
-        <div className="generate-header">
-          <Plus size={20} className="accent-icon" />
-          <h3 style={{ margin: 0 }}>Generate New Report</h3>
-        </div>
-
+        <div className="generate-header"><Plus size={20} className="accent-icon" /><h3 style={{ margin: 0 }}>Generate New Report</h3></div>
+        {error && <div style={{ color: 'var(--danger-color)', margin: '0.5rem 0' }} role="alert">{error}</div>}
+        {notice && <div style={{ color: 'var(--success-color)', margin: '0.5rem 0', fontSize: '0.8rem', wordBreak: 'break-all' }}>{notice}</div>}
         <div className="form-group">
-          <label>Select Case</label>
-          <select 
-            className="ui-select" 
-            value={caseSelection}
-            onChange={e => setCaseSelection(e.target.value)}
-            disabled={isGenerating}
-          >
-            <option value="">Choose a case...</option>
-            <option value="CASE-2024-0412">CASE-2024-0412</option>
-            <option value="CASE-2024-0411">CASE-2024-0411</option>
-            <option value="CASE-2024-0410">CASE-2024-0410</option>
+          <label htmlFor="rep-case">Select Case</label>
+          <select id="rep-case" className="ui-select" value={caseId} onChange={e => { setCaseId(e.target.value); loadReports(e.target.value); }}>
+            {cases.length === 0 && <option value="">No cases</option>}
+            {cases.map(c => <option key={c.id} value={c.case_id}>{c.case_id}</option>)}
           </select>
         </div>
-
         <div className="form-group">
-          <label>Report Type</label>
-          <select 
-            className="ui-select"
-            value={reportType}
-            onChange={e => setReportType(e.target.value)}
-            disabled={isGenerating}
-          >
-            <option value="">Choose report type...</option>
+          <label htmlFor="rep-type">Report Type</label>
+          <select id="rep-type" className="ui-select" value={reportType} onChange={e => setReportType(e.target.value)}>
             <option value="investigation">Investigation</option>
             <option value="communication">Communication Analysis</option>
             <option value="entity">Entity Extraction</option>
             <option value="timeline">Timeline Analysis</option>
           </select>
         </div>
-
         <div className="form-group">
           <label>Export Format</label>
           <div className="format-toggle">
-            <button 
-              className={`toggle-btn ${exportFormat === 'PDF' ? 'active' : ''}`}
-              onClick={() => setExportFormat('PDF')}
-              disabled={isGenerating}
-            >
-              <File size={16} /> PDF
-            </button>
-            <button 
-              className={`toggle-btn ${exportFormat === 'JSON' ? 'active' : ''}`}
-              onClick={() => setExportFormat('JSON')}
-              disabled={isGenerating}
-            >
-              <span className="code-icon">{'{}'}</span> JSON
-            </button>
+            {(['pdf', 'docx', 'json', 'csv'] as const).map(f => (
+              <button key={f} className={`toggle-btn ${format === f ? 'active' : ''}`} onClick={() => setFormat(f)}>{f.toUpperCase()}</button>
+            ))}
           </div>
         </div>
-
-        <button 
-          className="btn-primary generate-btn" 
-          onClick={handleGenerate}
-          disabled={isGenerating || !caseSelection || !reportType}
-        >
-          {isGenerating ? (
-             <><Loader size={18} className="spin" style={{ animation: 'spin 2s linear infinite' }} /> Generating...</>
-          ) : (
-             <><File size={18} /> Generate Report</>
-          )}
+        <button className="btn-primary generate-btn" onClick={generate} disabled={generating || !caseId}>
+          {generating ? <><Loader size={18} className="spin" style={{ animation: 'spin 2s linear infinite' }} /> Generating...</> : <><File size={18} /> Generate Report</>}
         </button>
+        <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '0.5rem' }}>
+          Reports list evidence hashes, record references, confirmed anomalies separately from analyst notes, and audit chain status.
+        </p>
       </Card>
 
       <div className="previous-reports-section">
         <h3 className="section-title">Previous Reports</h3>
         <div className="reports-list">
-          {previousReports.map(report => (
-            <Card key={report.id} className="report-list-item">
-              <div className="report-item-icon">
-                {report.type === 'pdf' ? (
-                  <File size={24} className="accent-icon" />
-                ) : (
-                  <div className="code-icon-lg">{'{}'}</div>
-                )}
-              </div>
+          {reports.length === 0 && <p style={{ color: 'var(--text-secondary)' }}>No reports for this case yet.</p>}
+          {reports.map(r => (
+            <Card key={r.id} className="report-list-item">
+              <div className="report-item-icon">{r.format === 'pdf' ? <File size={24} className="accent-icon" /> : <div className="code-icon-lg">{'{}'}</div>}</div>
               <div className="report-item-info">
-                <h4>{report.name}</h4>
+                <h4>{r.filename}</h4>
                 <div className="report-meta">
-                  <span>📅 {report.date}</span>
-                  <span className="dot">•</span>
-                  <span>{report.size}</span>
+                  <span>{r.created_at}</span><span className="dot">•</span>
+                  <span>{r.size_bytes} bytes</span><span className="dot">•</span>
+                  <span title={r.file_hash}>{r.file_hash?.slice(0, 12)}...</span>
                 </div>
               </div>
               <div className="report-item-actions">
-                <span className={`format-badge ${report.type === 'pdf' ? 'badge-pdf' : 'badge-json'}`}>
-                  {report.format}
-                </span>
-                <button className="icon-btn" onClick={() => handleDownload(report.name, report.type, report.reportCategory || 'investigation')}>
-                  <Eye size={18} />
-                </button>
-                <button className="icon-btn" onClick={() => handleDownload(report.name, report.type, report.reportCategory || 'investigation')}>
-                  <Download size={18} />
-                </button>
+                <span className={`format-badge ${r.format === 'pdf' ? 'badge-pdf' : 'badge-json'}`}>{r.format}</span>
+                <button className="icon-btn" onClick={() => download(r)} aria-label={`Download ${r.filename}`} title="Download"><Download size={18} /></button>
               </div>
             </Card>
           ))}

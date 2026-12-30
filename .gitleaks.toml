@@ -1,0 +1,20 @@
+# Gitleaks configuration.
+# Allows only the documented synthetic test credentials and placeholder values
+# used by CI, E2E tests, and documentation. Real secrets must never be committed.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Synthetic test credentials and documentation placeholders only"
+regexes = [
+  '''CiTestAdmin2026!''',
+  '''ci-test-secret-value-not-a-real-secret-1234567890''',
+  '''E2eAdmin!2026''',
+  '''VisitorDemo!2026''',
+  '''Investigator!2026''',
+  '''YourStrongPass1''',
+]
+# Historical only: an old Firebase API key in src/firebase.ts (commit 33861c6).
+# The file was removed on this branch earlier. History is not rewritten, so the
+# find is allowlisted for that commit only. Rotate that key if it is still active.
+commits = ["33861c6b06993acf2f9421b0f5c0447716c599de"]

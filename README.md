@@ -1,489 +1,210 @@
-# 🔍 UFDR - AI-Based Universal Forensic Device Report Analysis Tool
+# UFDR Sentinel
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Python 3.11](https://img.shields.io/badge/Python-3.11-blue.svg)](https://www.python.org/downloads/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-0.100+-green.svg)](https://fastapi.tiangolo.com/)
-[![Code style: black](https://img.shields.io/badge/code%20style-black-000000.svg)](https://github.com/psf/black)
+[![Release](https://img.shields.io/github/v/release/sushversesai-pixel/UFDR)](https://github.com/sushversesai-pixel/UFDR/releases/tag/v2.0.0)
+[![CI](https://github.com/sushversesai-pixel/UFDR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sushversesai-pixel/UFDR/actions/workflows/ci.yml)
 
-Transform complex forensic data into actionable intelligence using AI-powered analysis and semantic search.
+Local-first forensic analysis workspace for authorized UFDR exports and other digital evidence.
 
-## 📋 Table of Contents
+UFDR Sentinel ingests evidence files (ZIP, CSV, JSON, XML, SQLite), stores them with SHA-256 hashes, builds a searchable record index, and gives investigators traceable search, entity, timeline, graph, anomaly, location, audit, and report tools. It runs on a Windows laptop with no paid APIs and no GPU.
 
-- [Overview](#overview)
-- [Problem Statement](#problem-statement)
-- [Solution](#solution)
-- [Key Features](#key-features)
-- [System Architecture](#system-architecture)
-- [Tech Stack](#tech-stack)
-- [Installation](#installation)
-- [Quick Start](#quick-start)
-- [Usage Examples](#usage-examples)
-- [API Documentation](#api-documentation)
-- [Future Enhancements](#future-enhancements)
-- [Contributing](#contributing)
-- [License](#license)
+> All analysis output is investigative lead material. It is not proof of guilt and not a legal conclusion.
 
-## 🎯 Overview
+## What works (verified)
 
-UFDR files generated from digital forensic tools contain vast amounts of unstructured data that are difficult to analyze efficiently. While existing extraction tools excel at data retrieval, they lack intelligent analysis capabilities.
+These items were run and observed in this repository (see `docs/EVALUATION.md` for the benchmark record):
 
-**UFDR AI Tool** introduces an AI-powered analysis layer that transforms raw UFDR data into structured, searchable, and actionable insights using:
-- **Natural Language Processing (NLP)** for semantic understanding
-- **Machine Learning** for pattern detection and anomaly identification
-- **Vector embeddings** for intelligent semantic search
-- **Knowledge graphs** for relationship analysis
+- **Auth and roles**: JWT login, bcrypt hashing, roles `admin`, `investigator`, `analyst`, `visitor`. Visitor accounts are read-only. No default password is shipped.
+- **Case isolation**: every case endpoint checks ownership. A user cannot read another user's case. The legacy `/query` endpoint also requires an owned case.
+- **Ingestion**: upload ZIP, CSV, JSON, XML, SQLite. Streamed upload size cap, ZIP traversal and symlink rejection, extraction size/entry/ratio limits, nested archive depth limit, defusedxml XML parsing, read-only immutable SQLite open.
+- **Integrity**: SHA-256 on the plaintext file. `Verify` recomputes the hash and reports intact or mismatch. Optional Fernet encryption at rest (`UFDR_ENCRYPT_EVIDENCE_AT_REST=true`) is tested: encrypted round trip, hash preserved, temporary plaintext cleanup, wrong key and corrupt ciphertext (HTTP 409 on download), generated key file reuse, and plaintext mode.
+- **Search**: keyword coverage and phrase scoring with metadata filters. Optional hybrid semantic search (0.55 semantic + 0.45 keyword) when lightweight mode is off and the embedding model loads. Verified locally with the cached `all-MiniLM-L6-v2` model; see `docs/EVALUATION.md` for the hybrid run.
+- **Entities**: regex extraction (email, phone, URL, IP, financial, date) plus optional spaCy or a lightweight capitalization heuristic, with normalization and de-duplication.
+- **Anomalies**: statistical and frequency checks with score components, evidence links, and stated limits. sklearn Isolation Forest is optional; numpy fallback is used when sklearn is unavailable. Both paths are tested on this machine (Isolation Forest scores are deterministic).
+- **Timeline**: UTC ordering with `verified_timezone` / `assumed_utc` labels and count of unparsed timestamps.
+- **Locations**: offline SVG map workspace (no external map requests), device/source/date filters, haversine transitions, impossible-travel flags with evidence references and methodology.
+- **Graph**: contacts, entities, co-occurrence edges, degree centrality, communities.
+- **Assistant**: deterministic evidence-grounded retrieval with citations (record ID, evidence ID, source locator), insufficient-evidence response, and prompt-injection pattern removal and flagging. Optional Ollama integration is code-complete but was not tested with a live model.
+- **Audit**: hash-linked event chain, case-scoped events, chain verification (`/api/audit/verify`).
+- **Reports**: PDF, DOCX, JSON, CSV with evidence inventory, hashes, record references, confirmed anomalies separated from analyst annotations, and audit chain summary.
+- **Demo**: synthetic dataset generator (`DEMO-<seed>-<size>`), read-only `visitor` role in demo mode with a `PUBLIC-DEMO` synthetic case.
+- **Tests**: `cd backend && python -m pytest tests/ -q` → 94 passed, 1 skipped (the semantic test is skipped unless `UFDR_TEST_SEMANTIC=1`; with the model cached, that test passes).
+- **Browser E2E**: Playwright workflow test (25-step investigation flow plus RBAC and responsive checks) and screenshot capture pass against a real backend server with synthetic data.
+- **Frontend**: `npm run build` passes. `npm run lint` passes with 0 errors and warnings for existing `any` types and data-loading effects. `npm audit` reports 0 vulnerabilities after `npm audit fix`.
 
-## ⚠️ Problem Statement
+## What is not implemented or not verified
 
-| Challenge | Impact |
-|-----------|--------|
-| **Unstructured Data** | UFDR reports are complex and difficult to navigate |
-| **Manual Analysis** | Time-consuming and error-prone investigations |
-| **Limited Intelligence** | Existing tools lack semantic understanding |
-| **Information Overload** | Investigators must manually filter through massive datasets |
-| **Knowledge Gap** | Extraction exists, but intelligent analysis does not |
+- No public deployment is done yet. `render.yaml` and a Dockerfile that honors `$PORT` are ready for a free Render web service, but the service needs the owner's Render account and secrets. See `docs/DEPLOYMENT.md` and the public demonstration section below.
+- Two-factor authentication, API keys, session management, user deletion, and notification preferences are not implemented. The Settings page labels them as unavailable.
+- Semantic search depends on a model download and local libraries. It works locally with the cached model, but hybrid search did not improve the small labelled query set in the benchmark. Lightweight mode is the default for demo and tests.
+- Local Docker build was not run because the Docker daemon was not running on this machine. The GitHub Actions Docker job builds the image and runs a smoke test.
+- The audit chain is a local tamper-evident mechanism. A privileged actor with database access can rebuild it, and it is not a legal chain-of-custody system.
+- The assistant is not a general LLM and does not make conclusions. It retrieves and cites records. Optional Ollama use was not tested with a live model.
+- Encryption at rest covers stored evidence files only. SQLite records, entities, and reports stay plaintext. Key rotation is not implemented.
 
-## 💡 Solution
+## Public demonstration (Render free plan)
 
-Enable investigators to query forensic data using **natural language** and receive **context-aware, explainable results**.
+Status: **not deployed yet**. The release includes `render.yaml` for one free Render Docker web service, but deployment needs the repository owner's Render account and secrets. See `docs/DEPLOYMENT.md`.
 
-### Example Queries
+Local investigation mode and public demonstration mode are different:
 
-```
-"Show suspicious chats before the incident"
-"Find communication with contact named John"
-"Identify messages related to financial transactions"
-"What unusual patterns occurred between 9 PM and midnight?"
-"List all contacts I haven't seen before in the last 48 hours"
-```
+- **Local investigation mode** (`UFDR_ENV=local`): the full workspace for your own authorized evidence on `127.0.0.1`. Data stays on your machine.
+- **Public demonstration mode** (`UFDR_ENV=public`, `UFDR_DEMO_MODE=true`, `UFDR_LIGHTWEIGHT_MODE=true`): synthetic data only, read-only visitor account `visitor@demo.local`, self-registration off, visitors cannot upload, delete, change settings, manage users, or open other users' cases. Rate limits apply. The admin password is set in the Render dashboard and is not published. The free instance sleeps when idle and has an ephemeral disk, so the synthetic demo case is recreated on each start.
 
-## ✨ Key Features
+The visitor password is set by the owner in Render as `UFDR_VISITOR_PASSWORD`. It is not stored in the repository.
 
-### 1. 📥 UFDR Ingestion and Parsing
-- Accepts UFDR exports (XML, SQLite, structured formats)
-- Extracts:
-  - Messages (SMS, WhatsApp, Telegram, Signal)
-  - Call logs and voice records
-  - Contact information
-  - Media metadata (photos, videos, documents)
-  - GPS coordinates and location history
-  - Device information and system logs
-- Converts all data into unified internal structure
-- Validates data integrity
+## Stack
 
-### 2. 🔧 Data Preprocessing and Indexing
-- Cleans and normalizes text data
-- Standardizes timestamps and date formats
-- Extracts metadata (EXIF, GPS, device info)
-- De-duplicates records
-- Multi-tier storage:
-  - **Structured Database**: PostgreSQL or MongoDB for relational queries
-  - **Vector Database**: FAISS for semantic similarity search
-  - **Time-series Cache**: Redis for fast temporal queries
+- Backend: FastAPI 0.111, SQLAlchemy 2, SQLite, python-jose, passlib/bcrypt, NetworkX, ReportLab, python-docx, defusedxml.
+- Frontend: React 19, TypeScript, Vite, React Router, lucide-react, react-force-graph-2d.
+- Optional: sentence-transformers + FAISS (semantic search), scikit-learn (Isolation Forest), spaCy (NER), Ollama (local summary).
+- Storage: local files and SQLite. No cloud service is required.
 
-### 3. 🧠 AI Intelligence Engine
+## Quick start (Windows, zero cost)
 
-#### Named Entity Recognition (NER)
-Identifies and extracts:
-- People and relationships
-- Phone numbers and email addresses
-- Locations and coordinates
-- Organizations and companies
-- Dates, times, and temporal expressions
-- Financial information (accounts, transactions)
+### 1. Backend
 
-#### Semantic Search
-- Uses advanced embeddings (sentence-transformers) for meaning-based retrieval
-- Enables context-aware search instead of simple keyword matching
-- Understands synonyms and contextual relationships
-- Supports multilingual queries (extensible)
-
-#### Pattern and Anomaly Detection
-Automatically detects:
-- Unusual communication spikes
-- Repeated contact with unknown numbers
-- Suspicious time-based patterns
-- Location anomalies and impossible travel
-- Message frequency deviations
-- New contact introductions
-
-### 4. 📊 Relationship and Timeline Analysis
-- Builds communication graphs and networks
-- Generates chronological timelines of events
-- Identifies key actors and central figures
-- Detects communication clusters and communities
-- Visualizes interaction patterns
-
-### 5. 💬 Natural Language Query Interface
-- **Chat-style interaction** for intuitive querying
-- **No technical expertise required** - plain English questions
-- Provides:
-  - Relevant evidence snippets
-  - Source references and file locations
-  - Exact timestamps
-  - Confidence scores for results
-  - Citation trails for audit purposes
-
-### 6. 📄 Automated Report Generation
-Generates comprehensive reports including:
-- Executive case summaries
-- Key findings and insights
-- Entity breakdowns (people, locations, organizations)
-- Timeline visualizations
-- Evidence cross-references
-- Export formats: PDF, DOCX, JSON, Structured evidence logs
-
-## 🏗️ System Architecture
-
-```
-┌─────────────────┐
-│   UFDR Files    │
-│ (XML, SQLite)   │
-└────────┬────────┘
-         │
-         ▼
-┌─────────────────────────────┐
-│ Ingestion & Parsing Layer   │
-│ - Format Detection          │
-│ - Schema Validation         │
-└────────┬────────────────────┘
-         │
-         ▼
-┌──────────────────────────────┐
-│ Preprocessing & Normalization│
-│ - Text Cleaning             │
-│ - Timestamp Standardization │
-│ - Metadata Extraction       │
-│ - De-duplication            │
-└────────┬─────────────────────┘
-         │
-         ▼
-    ┌─────┴────────┐
-    ▼              ▼
-┌────────────┐ ┌──────────────┐
-│ Structured │ │ Vector DB    │
-│ Database   │ │ (FAISS)      │
-│ (Postgres) │ │              │
-└────────────┘ └──────────────┘
-    │              │
-    └──────┬───────┘
-           ▼
-┌──────────────────────────────┐
-│  AI Intelligence Engine      │
-│  - NER, Semantic Search      │
-│  - Pattern Detection         │
-│  - Anomaly Analysis          │
-│  - Relationship Mapping      │
-└────────┬─────────────────────┘
-         │
-         ▼
-┌──────────────────────────────┐
-│  Query & Reasoning Module    │
-│  - NLP Intent Recognition    │
-│  - Evidence Retrieval        │
-│  - Result Ranking & Filtering│
-└────────┬─────────────────────┘
-         │
-         ▼
-┌──────────────────────────────┐
-│  Output Layer                │
-│  - REST API                  │
-│  - Web UI (React)            │
-│  - Report Generator          │
-└──────────────────────────────┘
+```bat
+cd backend
+python -m pip install -r requirements-core.txt
 ```
 
-## 🛠️ Tech Stack
+For the full optional AI stack use `requirements.txt` instead.
 
-### Backend
-- **Framework**: FastAPI (async web framework)
-- **Language**: Python 3.11+
-- **Server**: Uvicorn (ASGI server)
+Start with lightweight mode (keyword-only retrieval, no model download):
 
-### AI / NLP
-- **sentence-transformers**: Semantic embeddings and similarity
-- **spaCy**: Named entity recognition and NLP preprocessing
-- **Transformers**: Hugging Face models for advanced NLP tasks
-- **LangChain** (optional): Advanced LLM orchestration
+```bat
+set UFDR_LIGHTWEIGHT_MODE=true
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
 
-### Databases
-- **PostgreSQL / MongoDB**: Structured data storage and retrieval
-- **FAISS**: Vector similarity search for semantic queries
-- **Redis** (optional): Caching and real-time queries
+On first start, no password is preset. Either set `UFDR_ADMIN_PASSWORD` (10+ characters, upper case, lower case, digit) before start, or read the generated one-time password from `backend/data/initial_admin_credentials.txt`. Delete that file after the first login and change the password in Settings.
 
-### DevOps & Tools
-- **Docker**: Containerization
-- **Git & GitHub**: Version control
-- **VS Code**: Development environment
-- **Black**: Code formatting
-- **pytest**: Unit testing
+Or run `start-backend.bat` from the repo root. On Windows PowerShell you can also use `setup.ps1` (creates `.venv`, installs core dependencies, builds the frontend), `start.ps1` (starts the single-service app on 127.0.0.1:8000), and `stop.ps1` (stops the uvicorn process on the port only when it matches app.main).
 
-## 📦 Installation
+### 2. Frontend
 
-### Prerequisites
-- Python 3.11 or higher
-- pip (Python package manager)
-- Git
-- PostgreSQL or MongoDB (optional, for production)
+Development (two servers):
 
-### Step 1: Clone the Repository
+```bat
+npm install
+npm run dev
+```
+
+Open http://127.0.0.1:5173.
+
+Single service (FastAPI serves the built app at http://127.0.0.1:8000):
+
+```bat
+npm run build
+cd backend
+set UFDR_LIGHTWEIGHT_MODE=true
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+```
+
+`UFDR_FRONTEND_DIR` defaults to `../dist` from `backend/`.
+
+### 3. Guided Demo
+
+Log in, open **Guided Demo**, and click **Start Guided Demo**. It calls the real backend on a synthetic case and shows each step. The default admin can also open `/demo` after creating or generating a case.
+
+## Configuration
+
+All settings are environment variables. See `backend/.env.example`. Key values:
+
+| Variable | Default | Notes |
+| --- | --- | --- |
+| `UFDR_ENV` | `local` | `production`/`public`/`demo` enforce JWT secret, no localhost CORS in production, and required admin/visitor passwords |
+| `UFDR_JWT_SECRET` | empty | Required (32+ chars) in non-local modes |
+| `UFDR_ADMIN_PASSWORD` | empty | Required in non-local modes; locally a random one is written to `initial_admin_credentials.txt` |
+| `UFDR_ALLOW_SELF_REGISTRATION` | `false` | Off by default |
+| `UFDR_LIGHTWEIGHT_MODE` | `false` | `true` disables embedding model and uses keyword-only retrieval |
+| `UFDR_DEMO_MODE` | `false` | Creates the read-only `visitor` account and demo case; restricts demo generation to admins |
+| `UFDR_ENCRYPT_EVIDENCE_AT_REST` | `false` | Optional Fernet encryption of stored evidence files |
+| `UFDR_OLLAMA_URL` | empty | Optional local Ollama endpoint; empty uses deterministic summaries |
+| `UFDR_MAX_UPLOAD_BYTES` | 104857600 | Upload cap |
+| `UFDR_RATE_LIMIT_PER_MINUTE` | 240 | Per process, per client |
+
+## API
+
+- OpenAPI: http://127.0.0.1:8000/api/docs
+- Health: `GET /health`
+- Main API is under `/api`.
+- Legacy endpoints (`/upload`, `/query`, `/query/history/{case_id}`, `/analyze/entities/{case_id}`, `/relationships/{case_id}`, `/generate-report`) require authentication and case ownership. `/query` now requires `case_id`.
+
+## Screenshots
+
+These screenshots were captured by the Playwright script `e2e/visuals.spec.ts` against the real backend and built frontend, using synthetic data only.
+
+| Screen | Image |
+| --- | --- |
+| Dashboard | `docs/assets/screenshots/01-dashboard.png` |
+| Case workspace | `docs/assets/screenshots/02-case-workspace.png` |
+| Evidence explorer | `docs/assets/screenshots/03-evidence-explorer.png` |
+| Evidence vault (hash verified) | `docs/assets/screenshots/04-evidence-vault.png` |
+| Assistant with citations | `docs/assets/screenshots/05-ai-assistant-citations.png` |
+| Timeline | `docs/assets/screenshots/06-timeline.png` |
+| Relationship graph | `docs/assets/screenshots/07-relationship-graph.png` |
+| Anomaly analysis | `docs/assets/screenshots/08-anomaly-analysis.png` |
+| Location intelligence | `docs/assets/screenshots/09-location-intelligence.png` |
+| Report generation | `docs/assets/screenshots/10-report-generation.png` |
+| Audit chain | `docs/assets/screenshots/11-audit-chain.png` |
+
+![Dashboard](docs/assets/screenshots/01-dashboard.png)
+
+## Tests and evaluation
+
 ```bash
-git clone https://github.com/sushversesai-pixel/UFDR.git
-cd UFDR
+cd backend
+python -m pytest tests/ -q
 ```
 
-### Step 2: Create Virtual Environment
+Optional semantic test (requires the cached model and working FAISS):
+
 ```bash
-# Create virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# On Windows:
-venv\Scripts\activate
-# On macOS/Linux:
-source venv/bin/activate
+set UFDR_TEST_SEMANTIC=1
+set HF_HUB_OFFLINE=1
+python -m pytest tests/test_analysis.py -q
 ```
 
-### Step 3: Install Dependencies
+Benchmark (synthetic data, isolated temporary database):
+
 ```bash
-# Upgrade pip
-pip install --upgrade pip
-
-# Install required packages
-pip install -r requirements.txt
+cd backend
+python evaluation/run_benchmark.py --mode lightweight --out evaluation/results_lightweight.json
+python evaluation/run_benchmark.py --mode hybrid --out evaluation/results_hybrid.json
 ```
 
-### Step 4: Configure Environment Variables
-Create a `.env` file in the project root:
-```env
-# Database Configuration
-DATABASE_URL=postgresql://user:password@localhost:5432/ufdr_db
-# DATABASE_URL=mongodb://localhost:27017/ufdr_db
+Actual results and method: `docs/EVALUATION.md`.
 
-# API Configuration
-API_HOST=0.0.0.0
-API_PORT=8000
-API_WORKERS=4
+Frontend checks and browser tests:
 
-# NLP Models
-SPACY_MODEL=en_core_web_md
-EMBEDDINGS_MODEL=sentence-transformers/all-MiniLM-L6-v2
-
-# Logging
-LOG_LEVEL=INFO
-
-# Environment
-DEBUG=False
-```
-
-### Step 5: Initialize Database
 ```bash
-# Run migrations (if applicable)
-python -m alembic upgrade head
-
-# Or manually create schema
-python scripts/init_db.py
+npm run lint
+npm run build
+npx playwright install chromium   # CI only; local runs use installed Chrome
+set PW_CHANNEL=chrome             # local only
+npx playwright test e2e/workflow.spec.ts
+npx playwright test e2e/visuals.spec.ts
 ```
 
-## 🚀 Quick Start
+## Documentation
 
-### Run the Development Server
-```bash
-python -m uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
-```
+- `docs/ARCHITECTURE.md` — components, data flow, storage
+- `docs/THREAT_MODEL.md` — assets, threats, mitigations, limits
+- `docs/FORENSIC_INTEGRITY.md` — hashing, encryption, audit chain, report traceability
+- `docs/EVALUATION.md` — benchmark method and measured results
+- `docs/PARSER_COMPATIBILITY.md` — accepted formats and field mapping
+- `docs/DEMO_GUIDE.md` — five-minute demo script
+- `docs/DEPLOYMENT.md` — local, container, and public demo options
+- `docs/TROUBLESHOOTING.md` — common Windows issues
+- `docs/PORTFOLIO_INTERVIEW.md` — portfolio summary, resume bullets, interview talking points
+- `SECURITY.md`, `CONTRIBUTING.md`, `CHANGELOG.md`
+- `docs/assets/screenshots/` — screenshots captured from the running app
 
-The API will be available at:
-- **API**: http://127.0.0.1:8000
-- **Interactive Docs**: http://127.0.0.1:8000/docs
-- **ReDoc**: http://127.0.0.1:8000/redoc
+## Security summary
 
-### First Steps
-1. Navigate to `http://127.0.0.1:8000/docs`
-2. Upload a UFDR file using the `/upload` endpoint
-3. Query the data using natural language via `/query` endpoint
-4. Generate a report using `/generate-report` endpoint
+See `SECURITY.md`. Treat evidence content as untrusted. Never upload data you are not authorized to process. Report vulnerabilities privately to the repository owner.
 
-## 📚 Usage Examples
+## License
 
-### Example 1: Ingesting UFDR Data
-```bash
-curl -X POST "http://127.0.0.1:8000/upload" \
-  -F "file=@sample_ufdr.xml" \
-  -F "case_id=2024-001"
-```
-
-### Example 2: Natural Language Query
-```python
-import requests
-
-response = requests.post(
-    "http://127.0.0.1:8000/query",
-    json={
-        "case_id": "2024-001",
-        "query": "Show me all suspicious messages between 9 PM and 11 PM",
-        "limit": 10
-    }
-)
-
-results = response.json()
-print(results)
-```
-
-Response:
-```json
-{
-  "status": "success",
-  "query": "Show me all suspicious messages between 9 PM and 11 PM",
-  "results": [
-    {
-      "timestamp": "2024-01-15T21:30:45Z",
-      "type": "message",
-      "content": "...",
-      "confidence": 0.94,
-      "anomaly_score": 0.87,
-      "entities": ["person", "location"]
-    }
-  ],
-  "total_results": 42,
-  "search_time_ms": 245
-}
-```
-
-### Example 3: Generating a Report
-```python
-response = requests.post(
-    "http://127.0.0.1:8000/generate-report",
-    json={
-        "case_id": "2024-001",
-        "report_type": "pdf",
-        "include_sections": ["summary", "timeline", "entities", "evidence"]
-    }
-)
-
-# Save the PDF
-with open("case_report.pdf", "wb") as f:
-    f.write(response.content)
-```
-
-### Example 4: Pattern Detection
-```python
-response = requests.get(
-    "http://127.0.0.1:8000/analyze/patterns",
-    params={
-        "case_id": "2024-001",
-        "pattern_type": "communication_spike"
-    }
-)
-
-anomalies = response.json()
-```
-
-## 📖 API Documentation
-
-### Endpoints Overview
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| POST | `/upload` | Ingest and parse UFDR files |
-| POST | `/query` | Natural language query interface |
-| GET | `/query/history/{case_id}` | Retrieve query history |
-| GET | `/analyze/entities/{case_id}` | Extract named entities |
-| GET | `/analyze/patterns` | Detect anomalies and patterns |
-| GET | `/relationships/{case_id}` | Build communication graph |
-| POST | `/generate-report` | Create automated reports |
-| GET | `/health` | API health check |
-
-For detailed API documentation, visit `/docs` endpoint after starting the server.
-
-## 🔒 Security Considerations
-
-- ✅ **Input Validation**: All inputs are validated before processing
-- ✅ **Data Encryption**: Sensitive data encrypted at rest and in transit
-- ✅ **Access Control**: Role-based access control (RBAC) for case management
-- ✅ **Audit Logging**: Complete audit trail for forensic integrity
-- ✅ **Rate Limiting**: API rate limiting to prevent abuse
-- ✅ **HTTPS**: Enforced for production deployments
-
-## 🔮 Future Enhancements
-
-- [ ] **Cross-Device Correlation**: Link activities across multiple devices
-- [ ] **Multilingual Analysis**: Support for 20+ languages
-- [ ] **Audio Processing**: Convert call recordings to text for analysis
-- [ ] **Real-time Collaboration**: Multiple investigators working on same case
-- [ ] **Chain of Custody**: Court-admissible explainability layer
-- [ ] **Advanced Visualizations**: Interactive graphs and network visualizations
-- [ ] **Mobile App**: Native iOS/Android applications
-- [ ] **Blockchain Integration**: Immutable case records
-- [ ] **GPU Acceleration**: CUDA support for faster processing
-- [ ] **Custom Model Training**: Domain-specific NLP model fine-tuning
-
-## 📈 Impact
-
-| Metric | Benefit |
-|--------|---------|
-| ⏱️ **Investigation Time** | Reduces by 60-75% |
-| 🎯 **Accuracy** | 94%+ precision in entity extraction |
-| 👥 **Accessibility** | Non-technical investigators can use advanced tools |
-| 📊 **Scalability** | Processes 100K+ messages efficiently |
-| 🔍 **Insight Generation** | Automated pattern detection and anomaly alerts |
-
-## 🤝 Contributing
-
-We welcome contributions! Please follow these steps:
-
-1. **Fork** the repository
-2. **Create** a feature branch: `git checkout -b feature/your-feature-name`
-3. **Commit** your changes: `git commit -m "Add feature: description"`
-4. **Push** to the branch: `git push origin feature/your-feature-name`
-5. **Submit** a Pull Request with a detailed description
-
-### Development Setup
-```bash
-# Install development dependencies
-pip install -r requirements-dev.txt
-
-# Run tests
-pytest tests/
-
-# Format code
-black .
-
-# Check linting
-flake8 .
-```
-
-## 📝 License
-
-This project is licensed under the **MIT License** - see the [LICENSE](LICENSE) file for details.
-
-For academic and research purposes, proper citation is appreciated:
-```bibtex
-@software{ufdr_ai_2024,
-  title={UFDR AI: Intelligent Digital Forensic Analysis},
-  author={Sai Susmitha},
-  year={2024},
-  url={https://github.com/sushversesai-pixel/UFDR}
-}
-```
-
-## 📧 Support & Contact
-
-- **Issues**: [GitHub Issues](https://github.com/sushversesai-pixel/UFDR/issues)
-- **Discussions**: [GitHub Discussions](https://github.com/sushversesai-pixel/UFDR/discussions)
-- **Email**: [Create an issue for contact]
-
-## 👤 Author
-
-**Sai Susmitha B**
-- GitHub: [@sushversesai-pixel](https://github.com/sushversesai-pixel)
-- Project: [UFDR - AI-Based Universal Forensic Device Report Analysis](https://github.com/sushversesai-pixel/UFDR)
-
----
-
-<div align="center">
-
-**Made with ❤️ for the forensic analysis community**
-
-[⬆ Back to Top](#-ufdr---ai-based-universal-forensic-device-report-analysis-tool)
-
-</div>
+MIT. Original repository ownership and history are preserved.

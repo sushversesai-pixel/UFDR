@@ -19,5 +19,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+    rules: {
+      // Existing pages use `any` for API payloads; keep this visible as a warning.
+      '@typescript-eslint/no-explicit-any': 'warn',
+      // Data-loading effects set loading state synchronously; this is intentional.
+      'react-hooks/set-state-in-effect': 'warn',
+    },
   },
 ])
