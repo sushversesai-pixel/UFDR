@@ -4,7 +4,7 @@
 
 - **Local run**: verified on Windows with Python 3.11 and Node 24, including the PowerShell scripts `setup.ps1`, `start.ps1`, and `stop.ps1` (syntax checked, not yet run end to end on a fresh machine).
 - **Docker image**: a multi-stage Dockerfile builds the frontend and runs one non-root uvicorn process. The local Docker daemon was not running on this machine, so local build and runtime are not verified. The GitHub Actions `docker` job builds the image and runs a smoke test (health, index title, login, stats, non-root UID).
-- **Public hosting**: not deployed yet. A free Render blueprint is ready in `render.yaml`. It needs the repository owner's Render account and secrets; see Option C.
+- **Public hosting**: not deployed yet. A free Render blueprint is ready in `render.yaml`. It needs the repository owner's Render account and secrets; see Option C. On 2026-12-30 the release machine had no Render account, API key, or CLI, so this step is blocked on the owner.
 
 ## Option A: Local Windows (zero cost)
 

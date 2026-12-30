@@ -38,6 +38,19 @@ Report vulnerabilities privately to the repository owner (GitHub: `sushversesai-
 - Dependencies: `npm audit` showed 25 findings (dev/build toolchain) before `npm audit fix`; 0 findings remain. Python dependency audit runs in CI as a report only.
 - No default admin credentials are shown in the UI. The login page reads `/api/auth/config` to decide whether sign-up is available.
 
+## Historical credential in Git history
+
+Commit `33861c6` contains a removed file `src/firebase.ts` with a Firebase web client configuration block: a 39-character `AIza...` API key, `authDomain`, `projectId` (`ufdr-analysis-739218`), `storageBucket`, `messagingSenderId`, and `appId`. It contains **no service-account private key, no administrative credential, and no client secret**. The file and the `firebase` dependency were removed on this branch; Git history was not rewritten.
+
+Firebase web API keys are public client identifiers by design. Google does not treat them as secrets. Access is controlled by Firebase Security Rules and by API key restrictions (allowed APIs, allowed websites).
+
+Read-only checks on 2026-12-30 (no project data was read):
+
+- The old default hosting domain `ufdr-analysis-739218.firebaseapp.com` still answered over HTTPS.
+- The key received HTTP 403 (`ACCESS_DENIED`) from the unrelated Google Books API, which suggests the key has API restrictions.
+
+Remaining concern: Firebase Security Rules and the exact key restrictions could not be checked without console access to the old project. If the project is unused, delete it in the Firebase console, or restrict the key to the app's domains and only the needed APIs. The `.gitleaks.toml` allowlist covers only commit `33861c6`; all other commits are scanned normally.
+
 ## Safe deployment checklist
 
 1. Set `UFDR_ENV=production` (or `public`/`demo`), a random `UFDR_JWT_SECRET` (32+ chars), and `UFDR_ADMIN_PASSWORD`.

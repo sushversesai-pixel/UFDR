@@ -2,7 +2,9 @@
 
 All notable changes are listed here. This project follows semantic versioning for its own releases.
 
-## 2.0.0 (unreleased hardening on `upgrade/ufdr-sentinel`)
+## 2.0.0 (2026-12-30)
+
+Stable release. PR #1 merged into `main`. The optional public Render demo is not deployed yet; it needs the owner's Render account. The historical `src/firebase.ts` key from commit `33861c6` was reviewed and is a public Firebase web client API key, not a private key or service account; see `SECURITY.md`.
 
 ### Security
 

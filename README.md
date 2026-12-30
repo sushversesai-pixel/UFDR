@@ -1,5 +1,8 @@
 # UFDR Sentinel
 
+[![Release](https://img.shields.io/github/v/release/sushversesai-pixel/UFDR)](https://github.com/sushversesai-pixel/UFDR/releases/tag/v2.0.0)
+[![CI](https://github.com/sushversesai-pixel/UFDR/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sushversesai-pixel/UFDR/actions/workflows/ci.yml)
+
 Local-first forensic analysis workspace for authorized UFDR exports and other digital evidence.
 
 UFDR Sentinel ingests evidence files (ZIP, CSV, JSON, XML, SQLite), stores them with SHA-256 hashes, builds a searchable record index, and gives investigators traceable search, entity, timeline, graph, anomaly, location, audit, and report tools. It runs on a Windows laptop with no paid APIs and no GPU.
@@ -30,13 +33,24 @@ These items were run and observed in this repository (see `docs/EVALUATION.md` f
 
 ## What is not implemented or not verified
 
-- No public deployment is done yet. `render.yaml` and a Dockerfile that honors `$PORT` are ready for a free Render web service, but the service needs the owner's Render account and secrets. See `docs/DEPLOYMENT.md`.
+- No public deployment is done yet. `render.yaml` and a Dockerfile that honors `$PORT` are ready for a free Render web service, but the service needs the owner's Render account and secrets. See `docs/DEPLOYMENT.md` and the public demonstration section below.
 - Two-factor authentication, API keys, session management, user deletion, and notification preferences are not implemented. The Settings page labels them as unavailable.
 - Semantic search depends on a model download and local libraries. It works locally with the cached model, but hybrid search did not improve the small labelled query set in the benchmark. Lightweight mode is the default for demo and tests.
 - Local Docker build was not run because the Docker daemon was not running on this machine. The GitHub Actions Docker job builds the image and runs a smoke test.
 - The audit chain is a local tamper-evident mechanism. A privileged actor with database access can rebuild it, and it is not a legal chain-of-custody system.
 - The assistant is not a general LLM and does not make conclusions. It retrieves and cites records. Optional Ollama use was not tested with a live model.
 - Encryption at rest covers stored evidence files only. SQLite records, entities, and reports stay plaintext. Key rotation is not implemented.
+
+## Public demonstration (Render free plan)
+
+Status: **not deployed yet**. The release includes `render.yaml` for one free Render Docker web service, but deployment needs the repository owner's Render account and secrets. See `docs/DEPLOYMENT.md`.
+
+Local investigation mode and public demonstration mode are different:
+
+- **Local investigation mode** (`UFDR_ENV=local`): the full workspace for your own authorized evidence on `127.0.0.1`. Data stays on your machine.
+- **Public demonstration mode** (`UFDR_ENV=public`, `UFDR_DEMO_MODE=true`, `UFDR_LIGHTWEIGHT_MODE=true`): synthetic data only, read-only visitor account `visitor@demo.local`, self-registration off, visitors cannot upload, delete, change settings, manage users, or open other users' cases. Rate limits apply. The admin password is set in the Render dashboard and is not published. The free instance sleeps when idle and has an ephemeral disk, so the synthetic demo case is recreated on each start.
+
+The visitor password is set by the owner in Render as `UFDR_VISITOR_PASSWORD`. It is not stored in the repository.
 
 ## Stack
 
