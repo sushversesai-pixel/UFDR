@@ -58,7 +58,7 @@ Each event hashes the previous hash plus its payload, case, actor, and target. V
 
 ### 7. What would you do next?
 
-Add parser aliases and fixtures for real UFDR field layouts; replace the in-memory rate limiter with a shared store if deploying multi-worker; add external audit anchoring; add report hash verification in the UI; add key rotation and database encryption; deploy the Render demo and verify it; and watch the GitHub Actions runs for backend, frontend, E2E, secret scan, and Docker smoke test.
+Add parser aliases and fixtures for real UFDR field layouts; replace the in-memory rate limiter with a shared store if deploying multi-worker; add external audit anchoring; add report hash verification in the UI; add key rotation and database encryption; add a shared rate-limit store and persistent disk if the demo moves off the free plan; and watch the GitHub Actions runs for backend, frontend, E2E, secret scan, and Docker smoke test.
 
 ## Five-minute live demo outline
 
@@ -69,7 +69,7 @@ See `docs/DEMO_GUIDE.md`.
 - Do not claim a public deployment unless you have a live URL you tested.
 - Do not claim semantic search accuracy; the hybrid run matched lightweight on three small synthetic queries and did not improve them.
 - Do not claim local Docker runtime; only the CI Docker job verifies it.
-- Do not claim public deployment until the Render service exists and you opened it.
+- Do not claim the demo is production-ready; it is a free Render service with synthetic data, sleeps when idle, and resets on restart.
 - Do not call anomaly or location flags proof of wrongdoing.
 - Do not call the audit chain legally admissible chain of custody.
 - Do not claim native Cellebrite UFDR binary support.

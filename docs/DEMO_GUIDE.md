@@ -54,7 +54,7 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 - Sign in as the visitor. Show the PUBLIC DEMO badge, that write pages are hidden, and that direct write API calls return 403. Only synthetic cases are present.
 - Say clearly that all demo data is fictional.
 - On the free Render plan the disk is ephemeral: data resets on restart, and the first request after idle is slow.
-- The public demo is not deployed yet; do not show a URL until the owner deploys it and opens it.
+- Live public demo (verified 2026-12-30): https://ufdr-sentinel-demo.onrender.com . Ask the owner for the visitor password; it is not in the repository. Open the URL before you show it, and wait for the cold start after idle.
 
 ## Honest statements to use
 
@@ -62,4 +62,4 @@ python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 - "Impossible travel and anomalies are leads. Timezone errors or GPS error can cause false positives."
 - "Semantic search is optional. In lightweight mode the app uses keyword-only retrieval."
 - "Anomaly scores are leads for review. Isolation Forest is optional and falls back to a z-score method."
-- "This is not deployed to a public URL unless I show you one."
+- "The public demo at https://ufdr-sentinel-demo.onrender.com uses synthetic data only and is read-only for visitors."

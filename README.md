@@ -33,7 +33,7 @@ These items were run and observed in this repository (see `docs/EVALUATION.md` f
 
 ## What is not implemented or not verified
 
-- No public deployment is done yet. `render.yaml` and a Dockerfile that honors `$PORT` are ready for a free Render web service, but the service needs the owner's Render account and secrets. See `docs/DEPLOYMENT.md` and the public demonstration section below.
+- The free Render demo is a synthetic-data showcase only. It sleeps when idle, has an ephemeral disk, and uses single-process in-memory rate limits. It is not a production forensic service. See the public demonstration section below.
 - Two-factor authentication, API keys, session management, user deletion, and notification preferences are not implemented. The Settings page labels them as unavailable.
 - Semantic search depends on a model download and local libraries. It works locally with the cached model, but hybrid search did not improve the small labelled query set in the benchmark. Lightweight mode is the default for demo and tests.
 - Local Docker build was not run because the Docker daemon was not running on this machine. The GitHub Actions Docker job builds the image and runs a smoke test.
@@ -43,14 +43,18 @@ These items were run and observed in this repository (see `docs/EVALUATION.md` f
 
 ## Public demonstration (Render free plan)
 
-Status: **not deployed yet**. The release includes `render.yaml` for one free Render Docker web service, but deployment needs the repository owner's Render account and secrets. See `docs/DEPLOYMENT.md`.
+Live URL: **https://ufdr-sentinel-demo.onrender.com** (free Render Docker web service from `render.yaml`).
+
+Status on 2026-12-30: deployed and verified with 44 live checks: HTTPS, security headers (HSTS, CSP, `X-Frame-Options`, `X-Content-Type-Options`), frontend and JS asset load, `/health` version 2.0.0 in public mode, `demo_mode=true`, self-registration blocked (403), wrong and empty logins rejected, private API routes return 401 without a token, visitor login and role, visitor sees only the `PUBLIC-DEMO` case (76 synthetic records), visitor read access to evidence, search, timeline, graph, assistant, reports, audit, notes, bookmarks, and devices, non-demo case blocked (404), and 13 visitor write actions blocked (403).
+
+The service sleeps when idle, so the first request can take up to about 50 seconds. The free disk is ephemeral: the synthetic demo case and any data reset on each start or redeploy. The visitor password is set by the owner and is not in this repository.
 
 Local investigation mode and public demonstration mode are different:
 
 - **Local investigation mode** (`UFDR_ENV=local`): the full workspace for your own authorized evidence on `127.0.0.1`. Data stays on your machine.
 - **Public demonstration mode** (`UFDR_ENV=public`, `UFDR_DEMO_MODE=true`, `UFDR_LIGHTWEIGHT_MODE=true`): synthetic data only, read-only visitor account `visitor@demo.local`, self-registration off, visitors cannot upload, delete, change settings, manage users, or open other users' cases. Rate limits apply. The admin password is set in the Render dashboard and is not published. The free instance sleeps when idle and has an ephemeral disk, so the synthetic demo case is recreated on each start.
 
-The visitor password is set by the owner in Render as `UFDR_VISITOR_PASSWORD`. It is not stored in the repository.
+The visitor password is set by the owner in Render as `UFDR_VISITOR_PASSWORD`. It is not stored in the repository. Ask the owner for the demo login if you need it. The admin login is for maintenance only and its password is never published.
 
 ## Stack
 

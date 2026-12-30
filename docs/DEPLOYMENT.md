@@ -4,7 +4,7 @@
 
 - **Local run**: verified on Windows with Python 3.11 and Node 24, including the PowerShell scripts `setup.ps1`, `start.ps1`, and `stop.ps1` (syntax checked, not yet run end to end on a fresh machine).
 - **Docker image**: a multi-stage Dockerfile builds the frontend and runs one non-root uvicorn process. The local Docker daemon was not running on this machine, so local build and runtime are not verified. The GitHub Actions `docker` job builds the image and runs a smoke test (health, index title, login, stats, non-root UID).
-- **Public hosting**: not deployed yet. A free Render blueprint is ready in `render.yaml`. It needs the repository owner's Render account and secrets; see Option C. On 2026-12-30 the release machine had no Render account, API key, or CLI, so this step is blocked on the owner.
+- **Public hosting**: deployed on Render free plan and verified on 2026-12-30 at https://ufdr-sentinel-demo.onrender.com. Public mode, demo mode, synthetic case `PUBLIC-DEMO`, visitor read-only access, visitor write blocks, registration block, and unauthenticated blocks passed live checks. Free plan limits apply: sleeps when idle, ephemeral disk, single worker, in-memory rate limits.
 
 ## Option A: Local Windows (zero cost)
 
@@ -80,7 +80,7 @@ Steps for the owner:
 
 Limits of the free service: 512 MB RAM, CPU shared, sleeps after idle time (first request is slow), ephemeral disk, single worker. Use only synthetic data. Never upload real evidence. Sign in as admin only for maintenance; do not put real passwords or evidence in the demo.
 
-Do not claim a deployed URL until it exists and you have opened it.
+Deployed URL (verified 2026-12-30): https://ufdr-sentinel-demo.onrender.com . If the service is changed or redeployed, open it again and repeat the checks before you claim it works. Do not claim a deployed URL that you have not opened.
 
 For a host with a persistent volume, set the same variables and add a volume for `/app/backend/data` and `/app/backend/uploads`.
 
